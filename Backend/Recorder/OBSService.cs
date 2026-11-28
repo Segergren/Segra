@@ -2013,6 +2013,7 @@ namespace Segra.Backend.Recorder
             }
 
             RecordingPreviewService.OnRecordingStarted((uint)eff.FrameRate);
+            LiveThumbnailService.OnRecordingStarted(AppState.Instance.Recording);
 
             PlatformServices.Tray.SetRecording(true);
 
@@ -3107,6 +3108,22 @@ namespace Segra.Backend.Recorder
             catch (Exception ex)
             {
                 Log.Warning($"Failed to create application audio capture source for {exe}: {ex.Message}");
+            }
+        }
+
+        // The recording canvas as BGRA, or null when no recording scene is up
+        public static ScreenshotData? TakeCanvasScreenshot()
+        {
+            var scene = _mainScene;
+            if (scene == null || _isStoppingOrStopped) return null;
+            try
+            {
+                using var source = scene.AsSource;
+                return source.TakeScreenshot();
+            }
+            catch
+            {
+                return null;
             }
         }
 

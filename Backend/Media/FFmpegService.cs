@@ -789,6 +789,43 @@ namespace Segra.Backend.Media
             return await RunAndCaptureOutput(args);
         }
 
+        private const byte _liveBlackPixelThreshold = 20;
+
+        /// <summary>
+        /// Generates a thumbnail of the recording in progress, or null when the frame is fully black
+        /// </summary>
+        public static async Task<byte[]?> GenerateLiveThumbnail(string inputFilePath, double timeSeconds, int width)
+        {
+            string tempPath = Path.Combine(Path.GetTempPath(), $"segra-live-thumbnail-{Guid.NewGuid():N}.jpg");
+            try
+            {
+                bool isHdr = await IsHdrVideo(inputFilePath);
+                var arguments = new[]
+                {
+                    "-y",
+                    "-ss", timeSeconds.ToString(CultureInfo.InvariantCulture),
+                    "-i", inputFilePath,
+                    "-vf", BuildThumbnailVideoFilter(width, isHdr),
+                    "-qscale:v", "6",
+                    "-frames:v", "1",
+                    tempPath,
+                    "-vf", "scale=32:18,format=gray",
+                    "-frames:v", "1",
+                    "-f", "rawvideo",
+                    "pipe:1"
+                };
+                byte[] gray = await RunAndCaptureOutput(arguments);
+                if (gray.Length == 0 || gray.Max() <= _liveBlackPixelThreshold)
+                    return null;
+
+                return await File.ReadAllBytesAsync(tempPath);
+            }
+            finally
+            {
+                try { File.Delete(tempPath); } catch { }
+            }
+        }
+
         // Positions tried in order until a frame that is not black is found (tabbed-out game capture is black).
         private static readonly double[] _thumbnailPositions = { 0.5, 0.25, 0.75, 0.1, 0.9, 0.4, 0.6 };
         private const double _blackFrameLumaThreshold = 12.0;

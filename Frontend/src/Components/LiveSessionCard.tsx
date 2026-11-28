@@ -8,23 +8,6 @@ import { useSettings } from '../Context/SettingsContext';
 import GameIcon from './GameIcon';
 import { getLiveThumbnail, setLiveThumbnail } from '../Utils/LiveThumbnails';
 
-// True when no pixel is brighter than near-black, checked on a downscaled copy
-const isFullyBlack = async (blob: Blob) => {
-  const bitmap = await createImageBitmap(blob);
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 36;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return false;
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < data.length; i += 4) {
-    if (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] > 20) return false;
-  }
-  return true;
-};
-
 // The session being recorded; opening it plays a stream-copied snapshot of the file so far
 export default function LiveSessionCard({
   recording,
@@ -54,38 +37,35 @@ export default function LiveSessionCard({
     return () => clearTimeout(timer);
   }, [opening]);
 
-  // Retried only until the file has enough data to read
+  // The backend captures the frame itself; fetched on mount and again once it reports it ready
   useEffect(() => {
     if (thumbnailUrl || !filePath) return;
     let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
-    let failures = 0;
-    const attempt = async () => {
-      const time = Math.max(0, Math.floor((Date.now() - startMs) / 1000 - 1));
+    const load = async () => {
       try {
         const response = await fetch(
-          `http://localhost:2222/api/thumbnail?input=${encodeURIComponent(filePath)}&time=${time}&width=960`,
+          `http://localhost:2222/api/thumbnail?input=${encodeURIComponent(filePath)}&live=1`,
         );
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (response.status !== 200) return;
         const blob = await response.blob();
-        if (await isFullyBlack(blob)) throw new Error('Black frame');
         if (cancelled) return;
         const objectUrl = URL.createObjectURL(blob);
         setLiveThumbnail(filePath, objectUrl);
         setThumbnailUrl(objectUrl);
       } catch {
-        // Each try runs ffmpeg on the recording, so a long black loading screen is retried every 15 s
-        failures++;
-        if (!cancelled) timer = setTimeout(attempt, failures < 10 ? 1000 : 15000);
+        // Retried on the next LiveThumbnailReady
       }
     };
-    // OBS writes the first readable fragment about one keyframe interval (1 s) in
-    timer = setTimeout(attempt, Math.max(0, 1 - (Date.now() - startMs) / 1000) * 1000);
+    const handleMessage = (event: CustomEvent) => {
+      if (event.detail?.method === 'LiveThumbnailReady') load();
+    };
+    window.addEventListener('websocket-message', handleMessage as EventListener);
+    load();
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      window.removeEventListener('websocket-message', handleMessage as EventListener);
     };
-  }, [thumbnailUrl, filePath, startMs]);
+  }, [thumbnailUrl, filePath]);
 
   useEffect(() => {
     const handleMessage = (event: CustomEvent) => {
