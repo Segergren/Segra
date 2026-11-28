@@ -22,6 +22,7 @@ namespace Segra.Backend.Api
             [".png"] = "image/png",
             [".jpg"] = "image/jpeg",
             [".webp"] = "image/webp",
+            [".webm"] = "video/webm",
             [".ico"] = "image/x-icon",
             [".woff"] = "font/woff",
             [".woff2"] = "font/woff2",
