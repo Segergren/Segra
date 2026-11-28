@@ -926,6 +926,7 @@ namespace Segra.Backend.App
             {
                 // Waits out a remount of the same view before deleting
                 _ = Task.Delay(2000).ContinueWith(_ => MatchSplitService.DeletePendingOriginal());
+                BackgroundWork.ScheduleMemoryRelease();
             }
         }
 

@@ -17,6 +17,8 @@ namespace Segra.Backend.Shared
             return new Scope();
         }
 
+        public static void ScheduleMemoryRelease() => _memoryReleaseTimer.Change(MemoryReleaseDelay, Timeout.InfiniteTimeSpan);
+
         // An idle app rarely reaches a collection on its own, so the memory of a finished job would stay committed
         private static void ReleaseMemory()
         {
@@ -33,7 +35,7 @@ namespace Segra.Backend.Shared
             public void Dispose()
             {
                 if (Interlocked.Exchange(ref _disposed, 1) == 0 && Interlocked.Decrement(ref _active) == 0)
-                    _memoryReleaseTimer.Change(MemoryReleaseDelay, Timeout.InfiniteTimeSpan);
+                    ScheduleMemoryRelease();
             }
         }
     }

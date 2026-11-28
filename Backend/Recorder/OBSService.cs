@@ -825,6 +825,7 @@ namespace Segra.Backend.Recorder
                 _ = CreateDeviceLossProbeAsync();
 #endif
                 _ = GameDetectionService.StartAsync();
+                BackgroundWork.ScheduleMemoryRelease();
             }
             catch (Exception ex)
             {

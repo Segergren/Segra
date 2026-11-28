@@ -1,4 +1,5 @@
 using Serilog;
+using System.Buffers;
 using System.Net;
 using System.Web;
 using Segra.Backend.Auth;
@@ -11,6 +12,7 @@ namespace Segra.Backend.Api
     internal class ContentServer
     {
         internal const string Prefix = "http://localhost:2222/";
+        private const int StreamBufferSize = 262144;
 
         private static readonly HttpListener _httpListener = new();
         private static CancellationTokenSource? _cancellationTokenSource;
@@ -265,7 +267,7 @@ namespace Segra.Backend.Api
             long start = 0;
             long end;
 
-            using (var fs = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 262144,
+            using (var fs = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1,
                 FileOptions.Asynchronous | FileOptions.SequentialScan))
             {
                 long fileLength = fs.Length;
@@ -314,19 +316,26 @@ namespace Segra.Backend.Api
                     fs.Seek(start, SeekOrigin.Begin);
                 }
 
-                byte[] buffer = new byte[262144];
-                long bytesRemaining = contentLength;
-
-                while (bytesRemaining > 0)
+                byte[] buffer = ArrayPool<byte>.Shared.Rent(StreamBufferSize);
+                try
                 {
-                    int bytesToRead = (int)Math.Min(buffer.Length, bytesRemaining);
-                    int bytesRead = await fs.ReadAsync(buffer, 0, bytesToRead);
+                    long bytesRemaining = contentLength;
 
-                    if (bytesRead == 0)
-                        break;
+                    while (bytesRemaining > 0)
+                    {
+                        int bytesToRead = (int)Math.Min(StreamBufferSize, bytesRemaining);
+                        int bytesRead = await fs.ReadAsync(buffer, 0, bytesToRead);
 
-                    await response.OutputStream.WriteAsync(buffer, 0, bytesRead);
-                    bytesRemaining -= bytesRead;
+                        if (bytesRead == 0)
+                            break;
+
+                        await response.OutputStream.WriteAsync(buffer, 0, bytesRead);
+                        bytesRemaining -= bytesRead;
+                    }
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
                 }
             }
         }
@@ -365,14 +374,21 @@ namespace Segra.Backend.Api
                 response.AddHeader("Content-Range", $"bytes {start}-{end}/{length}");
             response.ContentLength64 = end - start + 1;
 
-            using var fs = new FileStream(live.SourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 262144);
-            byte[] buffer = new byte[262144];
-            for (long position = start; position <= end;)
+            using var fs = new FileStream(live.SourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(StreamBufferSize);
+            try
             {
-                int read = live.Read(fs, position, buffer, (int)Math.Min(buffer.Length, end - position + 1));
-                if (read == 0) break;
-                await response.OutputStream.WriteAsync(buffer.AsMemory(0, read));
-                position += read;
+                for (long position = start; position <= end;)
+                {
+                    int read = live.Read(fs, position, buffer, (int)Math.Min(StreamBufferSize, end - position + 1));
+                    if (read == 0) break;
+                    await response.OutputStream.WriteAsync(buffer.AsMemory(0, read));
+                    position += read;
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
             }
         }
 
