@@ -33,6 +33,8 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Pending content-clear from closeModal, so a quickly-reopened modal isn't wiped by it
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onDismissRef = useRef<(() => void) | null>(null);
+  // Modals opened while another one shows, opened in order as each one closes
+  const queueRef = useRef<{ content: ReactNode; options?: ModalOptions }[]>([]);
 
   const runDismiss = () => {
     const cb = onDismissRef.current;
@@ -40,13 +42,11 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     cb?.();
   };
 
-  const openModal = (content: ReactNode, options?: ModalOptions) => {
+  const showModal = (content: ReactNode, options?: ModalOptions) => {
     if (closeTimeoutRef.current) {
       clearTimeout(closeTimeoutRef.current);
       closeTimeoutRef.current = null;
     }
-    // Replacing an open modal counts as dismissing it
-    runDismiss();
     onDismissRef.current = options?.onDismiss ?? null;
     setModalContent(content);
     setSizeClass(options?.size ? SIZE_CLASS[options.size] : '');
@@ -55,15 +55,28 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  // Clear content after the close animation finishes
+  const openModal = (content: ReactNode, options?: ModalOptions) => {
+    if (modalRef.current?.open) {
+      queueRef.current.push({ content, options });
+      return;
+    }
+    showModal(content, options);
+  };
+
+  // After the close animation, the next queued modal opens or the content is cleared
   const scheduleContentClear = () => {
     if (closeTimeoutRef.current) {
       clearTimeout(closeTimeoutRef.current);
     }
     closeTimeoutRef.current = setTimeout(() => {
+      closeTimeoutRef.current = null;
+      const next = queueRef.current.shift();
+      if (next) {
+        showModal(next.content, next.options);
+        return;
+      }
       setModalContent(null);
       setSizeClass('');
-      closeTimeoutRef.current = null;
     }, 150);
   };
 

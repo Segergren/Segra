@@ -38,24 +38,28 @@ export function GeneralMessagesProvider({ children }: { children: ReactNode }) {
   }, [isModalOpen]);
 
   // Asked once per window after an update. Closed without an answer, it returns the next time the window opens.
+  // Shown 2 s after startup, after any modal that is open by then
   useEffect(() => {
     if (!settings.discordRichPresencePromptPending || presencePromptShown.current) return;
-    if (isModalOpen || modalOpenRef.current) return;
-    presencePromptShown.current = true;
-    modalOpenRef.current = true;
 
-    const answer = (enable: boolean) => {
-      updateSettings(
-        { discordRichPresence: enable, discordRichPresencePromptPending: false },
-        true,
-      );
-      sendMessageToBackend('AnswerDiscordPresencePrompt', { enable });
-      closeModal();
-      // WebKitGTK does not reliably keep the alpha channel of a WebM
-      if (enable && platform !== 'linux') setWumpusRun((run) => (run ?? 0) + 1);
-    };
-    openModal(<DiscordPresencePromptModal onAnswer={answer} />, { size: 'lg' });
-  }, [settings.discordRichPresencePromptPending, isModalOpen]);
+    const timer = setTimeout(() => {
+      presencePromptShown.current = true;
+      modalOpenRef.current = true;
+
+      const answer = (enable: boolean) => {
+        updateSettings(
+          { discordRichPresence: enable, discordRichPresencePromptPending: false },
+          true,
+        );
+        sendMessageToBackend('AnswerDiscordPresencePrompt', { enable });
+        closeModal();
+        // WebKitGTK does not reliably keep the alpha channel of a WebM
+        if (enable && platform !== 'linux') setWumpusRun((run) => (run ?? 0) + 1);
+      };
+      openModal(<DiscordPresencePromptModal onAnswer={answer} />, { size: 'lg' });
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [settings.discordRichPresencePromptPending]);
 
   useEffect(() => {
     const handleWebSocketMessage = (event: CustomEvent<any>) => {
