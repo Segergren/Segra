@@ -62,6 +62,24 @@ namespace Segra.Backend.App
         private static System.Threading.Timer? _autoInstallTimer;
         private static int _autoInstallStarted;
 
+        private static readonly TimeSpan PeriodicUpdateCheckInterval = TimeSpan.FromHours(4);
+        private static System.Threading.Timer? _periodicUpdateCheckTimer;
+
+        public static void StartPeriodicUpdateCheck()
+        {
+            if (_periodicUpdateCheckTimer != null)
+                return;
+
+            _periodicUpdateCheckTimer = new System.Threading.Timer(_ =>
+            {
+                // A downloaded update is already waiting for the auto-install timer.
+                if (LatestUpdateInfo != null)
+                    return;
+
+                _ = UpdateAppIfNecessary();
+            }, null, PeriodicUpdateCheckInterval, PeriodicUpdateCheckInterval);
+        }
+
         private static object SetCurrentUpdateProgress(string version, int progress, string status, string message)
         {
             var updateProgress = new

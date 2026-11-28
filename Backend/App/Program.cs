@@ -344,6 +344,7 @@ namespace Segra.Backend.App
 
                 // Check for updates
                 Task.Run(() => UpdateService.UpdateAppIfNecessary(forceCheck: true));
+                UpdateService.StartPeriodicUpdateCheck();
 
                 // Minimize to tray when relaunched after an automatic update, or when launched from
                 // startup with the Minimized startup window mode; otherwise open normally.
