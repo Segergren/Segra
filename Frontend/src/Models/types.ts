@@ -415,6 +415,8 @@ export interface Settings {
   showVideoNavigation: boolean;
   showClipToolsOnClips: boolean;
   showLiveSessionCard: boolean;
+  discordRichPresence: boolean;
+  discordRichPresencePromptPending: boolean; // backend-owned, mirrored only
   enableSeparateAudioTracks: boolean; // Advanced: per-source audio tracks
   audioOutputMode: AudioOutputMode;
   applicationAudioCaptures: AppAudioCapture[]; // Apps captured as separate app audio
@@ -522,6 +524,8 @@ export const initialSettings: Settings = {
   showVideoNavigation: false,
   showClipToolsOnClips: false,
   showLiveSessionCard: true,
+  discordRichPresence: false,
+  discordRichPresencePromptPending: false,
   enableSeparateAudioTracks: false,
   audioOutputMode: 'All',
   applicationAudioCaptures: [],

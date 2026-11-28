@@ -912,6 +912,13 @@ namespace Segra.Backend.Core.Models
             set => _showLiveSessionCard = value;
         }
 
+        [JsonPropertyName("discordRichPresence")]
+        public bool DiscordRichPresence { get; set; } = false;
+
+        // Backend-owned: an install from before Discord Rich Presence existed has not been asked about it yet
+        [JsonPropertyName("discordRichPresencePromptPending")]
+        public bool DiscordRichPresencePromptPending { get; set; } = false;
+
         [JsonPropertyName("enableSeparateAudioTracks")]
         public bool EnableSeparateAudioTracks
         {

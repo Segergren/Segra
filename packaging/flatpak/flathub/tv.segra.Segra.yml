@@ -20,6 +20,9 @@ finish-args:
   - --socket=pulseaudio
   # Screen + camera capture go through PipeWire and the ScreenCast/Camera portals (same path OBS uses)
   - --filesystem=xdg-run/pipewire-0
+  # Discord Rich Presence IPC socket (native and Flatpak Discord)
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
   - --talk-name=org.freedesktop.portal.Desktop
   # --device=all (not just dri) exposes /dev/nvidia* for NVENC/CUDA, plus any capture cards.
   - --device=all

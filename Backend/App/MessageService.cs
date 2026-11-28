@@ -367,6 +367,18 @@ namespace Segra.Backend.App
                             _ = SendSettingsToFrontend("Screen selection reset");
                             Log.Information("Cleared the saved screen-share choice; the next display capture asks again");
                             break;
+                        case "AnswerDiscordPresencePrompt":
+                            bool enablePresence = root.TryGetProperty("Parameters", out JsonElement presenceAnswer)
+                                && presenceAnswer.ValueKind == JsonValueKind.Object
+                                && presenceAnswer.TryGetProperty("enable", out JsonElement enableElement)
+                                && enableElement.ValueKind == JsonValueKind.True;
+                            Log.Information($"Discord Rich Presence prompt answered: {(enablePresence ? "enable" : "keep disabled")}");
+                            Settings.Instance.DiscordRichPresence = enablePresence;
+                            Settings.Instance.DiscordRichPresencePromptPending = false;
+                            SettingsService.SaveSettings();
+                            DiscordPresenceService.Refresh();
+                            _ = SendSettingsToFrontend("Discord Rich Presence prompt answered");
+                            break;
                         case "UpdateSettings":
                             root.TryGetProperty("Parameters", out JsonElement settingsParameterElement);
                             Log.Information("UpdateSettings command received.");

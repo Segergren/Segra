@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useEffect, useRef } from 'react';
+import { createContext, ReactNode, useEffect, useRef, useState } from 'react';
 import {
   isShowModalMessage,
   isStorageWarningMessage,
@@ -11,6 +11,10 @@ import { useModal } from './ModalContext';
 import GenericModal from '../Components/GenericModal';
 import ConfirmationModal from '../Components/ConfirmationModal';
 import RecoveryModal from '../Components/RecoveryModal';
+import DiscordPresencePromptModal from '../Components/DiscordPresencePromptModal';
+import WumpusOverlay from '../Components/Settings/WumpusOverlay';
+import { useSettings, useSettingsUpdater } from './SettingsContext';
+import { useAppState } from './AppStateContext';
 import { sendMessageToBackend } from '../Utils/MessageUtils';
 
 const GeneralMessagesContext = createContext<undefined>(undefined);
@@ -20,6 +24,11 @@ export function GeneralMessagesProvider({ children }: { children: ReactNode }) {
   // Backend modals that arrive while another modal is open are shown one at a time.
   const pendingModals = useRef<ModalMessage[]>([]);
   const modalOpenRef = useRef(false);
+  const settings = useSettings();
+  const updateSettings = useSettingsUpdater();
+  const { platform } = useAppState();
+  const presencePromptShown = useRef(false);
+  const [wumpusRun, setWumpusRun] = useState<number | null>(null);
 
   useEffect(() => {
     modalOpenRef.current = isModalOpen;
@@ -27,6 +36,26 @@ export function GeneralMessagesProvider({ children }: { children: ReactNode }) {
       openGenericModal(pendingModals.current.shift()!);
     }
   }, [isModalOpen]);
+
+  // Asked once per window after an update. Closed without an answer, it returns the next time the window opens.
+  useEffect(() => {
+    if (!settings.discordRichPresencePromptPending || presencePromptShown.current) return;
+    if (isModalOpen || modalOpenRef.current) return;
+    presencePromptShown.current = true;
+    modalOpenRef.current = true;
+
+    const answer = (enable: boolean) => {
+      updateSettings(
+        { discordRichPresence: enable, discordRichPresencePromptPending: false },
+        true,
+      );
+      sendMessageToBackend('AnswerDiscordPresencePrompt', { enable });
+      closeModal();
+      // WebKitGTK does not reliably keep the alpha channel of a WebM
+      if (enable && platform !== 'linux') setWumpusRun((run) => (run ?? 0) + 1);
+    };
+    openModal(<DiscordPresencePromptModal onAnswer={answer} />, { size: 'lg' });
+  }, [settings.discordRichPresencePromptPending, isModalOpen]);
 
   useEffect(() => {
     const handleWebSocketMessage = (event: CustomEvent<any>) => {
@@ -107,6 +136,9 @@ export function GeneralMessagesProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <GeneralMessagesContext.Provider value={undefined}>{children}</GeneralMessagesContext.Provider>
+    <GeneralMessagesContext.Provider value={undefined}>
+      {children}
+      {wumpusRun !== null && <WumpusOverlay key={wumpusRun} onDone={() => setWumpusRun(null)} />}
+    </GeneralMessagesContext.Provider>
   );
 }

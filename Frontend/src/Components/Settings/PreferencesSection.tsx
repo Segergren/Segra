@@ -1,10 +1,23 @@
 import { useState } from 'react';
-import { VolumeX, Volume2, SkipBack, SkipForward } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { VolumeX, Volume2, SkipBack, SkipForward, Heart } from 'lucide-react';
+import { DiscordIcon } from '../icons/BrandIcons';
+import WumpusOverlay from './WumpusOverlay';
 import CloudBadge from '../CloudBadge';
 import DropdownSelect from '../DropdownSelect';
 import RangeSlider from '../RangeSlider';
 import { CloseButtonAction, Settings as SettingsType, StartupWindowMode } from '../../Models/types';
 import { useAppState } from '../../Context/AppStateContext';
+
+// Offsets in px from the Discord icon, fanning upward
+const DISCORD_HEARTS = [
+  { x: -30, y: -10, scale: 0.9, rotate: -25, delay: 0.05 },
+  { x: -20, y: -26, scale: 1.2, rotate: -15, delay: 0 },
+  { x: -6, y: -34, scale: 0.8, rotate: -5, delay: 0.1 },
+  { x: 8, y: -30, scale: 1.3, rotate: 8, delay: 0.03 },
+  { x: 22, y: -24, scale: 0.9, rotate: 18, delay: 0.12 },
+  { x: 32, y: -8, scale: 1.1, rotate: 28, delay: 0.07 },
+];
 
 interface PreferencesSectionProps {
   settings: SettingsType;
@@ -14,6 +27,10 @@ interface PreferencesSectionProps {
 export default function PreferencesSection({ settings, updateSettings }: PreferencesSectionProps) {
   const appState = useAppState();
   const [draggingSoundVolume, setDraggingSoundVolume] = useState<number | null>(null);
+  // Set while the Wumpus clip plays over the window; a new number restarts it
+  const [wumpusRun, setWumpusRun] = useState<number | null>(null);
+  // Counts the times Discord Rich Presence was switched on here, to replay the icon shake and hearts
+  const [discordBurst, setDiscordBurst] = useState(0);
   const soundVolume = draggingSoundVolume ?? settings.soundEffectsVolume;
 
   const interfaceToggles: {
@@ -171,6 +188,70 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
           />
           <Volume2 className="w-4 h-4 opacity-70 shrink-0" />
         </div>
+
+        <label className="flex items-center gap-3 cursor-pointer p-3 mt-4 bg-base-200 rounded-lg border border-base-400">
+          <input
+            type="checkbox"
+            name="discordRichPresence"
+            checked={settings.discordRichPresence}
+            onChange={(e) => {
+              updateSettings({ discordRichPresence: e.target.checked });
+              if (!e.target.checked) return;
+              setDiscordBurst((count) => count + 1);
+              // WebKitGTK does not reliably keep the alpha channel of a WebM
+              if (appState.platform !== 'linux') setWumpusRun((run) => (run ?? 0) + 1);
+            }}
+            className="checkbox checkbox-primary checkbox-sm"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 font-semibold">
+              Discord Rich Presence
+              <span className="relative inline-flex text-white">
+                <motion.span
+                  key={discordBurst}
+                  className="inline-flex"
+                  animate={
+                    discordBurst > 0 ? { scale: [1, 1.4, 1], rotate: [0, -14, 12, 0] } : undefined
+                  }
+                  transition={{ duration: 0.5, ease: 'easeOut' }}
+                >
+                  <DiscordIcon size={16} aria-hidden="true" />
+                </motion.span>
+                {/* Hearts fly out of the icon each time the setting is switched on */}
+                {discordBurst > 0 && settings.discordRichPresence && (
+                  <span
+                    key={`hearts-${discordBurst}`}
+                    className="pointer-events-none absolute left-1/2 top-1/2"
+                    aria-hidden="true"
+                  >
+                    {DISCORD_HEARTS.map((heart, index) => (
+                      <motion.span
+                        key={index}
+                        className="absolute -ml-[5px] -mt-[5px] text-red-500"
+                        initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
+                        animate={{
+                          x: heart.x,
+                          y: heart.y,
+                          scale: [0, heart.scale, heart.scale * 0.7],
+                          opacity: [0, 1, 0],
+                          rotate: heart.rotate,
+                        }}
+                        transition={{ duration: 0.9, delay: heart.delay, ease: 'easeOut' }}
+                      >
+                        <Heart size={10} fill="currentColor" />
+                      </motion.span>
+                    ))}
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="text-sm opacity-70 mt-0.5">
+              Shows the game you are recording on your Discord profile. It is one way to support
+              Segra, since friends who see it can find the app.
+            </div>
+          </div>
+        </label>
+        {wumpusRun !== null && <WumpusOverlay key={wumpusRun} onDone={() => setWumpusRun(null)} />}
       </div>
 
       <div className="p-4 bg-base-300 rounded-lg shadow-md border border-base-400">

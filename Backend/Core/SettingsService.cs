@@ -240,6 +240,10 @@ namespace Segra.Backend.Core
                             Log.Warning($"Error processing property {property.Name}: {propEx.Message}");
                         }
                     }
+
+                    // Settings written by a version without Discord Rich Presence: ask once after the update
+                    if (!root.TryGetProperty("discordRichPresence", out _))
+                        Settings.Instance.DiscordRichPresencePromptPending = true;
                 }
 
                 Settings.Instance.RunOnStartup = PlatformServices.Startup.GetStartupStatus();
@@ -428,6 +432,14 @@ namespace Segra.Backend.Core
             {
                 Log.Information($"ShowLiveSessionCard changed from '{settings.ShowLiveSessionCard}' to '{updatedSettings.ShowLiveSessionCard}'");
                 settings.ShowLiveSessionCard = updatedSettings.ShowLiveSessionCard;
+                hasChanges = true;
+            }
+
+            if (settings.DiscordRichPresence != updatedSettings.DiscordRichPresence)
+            {
+                Log.Information($"DiscordRichPresence changed from '{settings.DiscordRichPresence}' to '{updatedSettings.DiscordRichPresence}'");
+                settings.DiscordRichPresence = updatedSettings.DiscordRichPresence;
+                DiscordPresenceService.Refresh();
                 hasChanges = true;
             }
 
