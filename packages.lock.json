@@ -4,18 +4,18 @@
     "net10.0": {
       "Microsoft.Extensions.FileProviders.Embedded": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "v+KNMXj2RktQ690ijlFYniH8gggO+EVMjCZSou+NcpI2mKNAT27Dgn2UfiJKbwQ84v2Avp6Mwceqog8gvQn5Cw==",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "oEAGGta0lOG28Puez9be7pcsf+138MrEqN7UNlC/S/HKVj7L0iZtUyfS1hpAKnFmqwmAUgAzyU0CU7cXrlyAiQ==",
         "dependencies": {
-          "Microsoft.Extensions.FileProviders.Abstractions": "10.0.14"
+          "Microsoft.Extensions.FileProviders.Abstractions": "11.0.0"
         }
       },
       "NuGet.Versioning": {
         "type": "Direct",
-        "requested": "[7.9.0, )",
-        "resolved": "7.9.0",
-        "contentHash": "r4sZuVpVqwSBLe4qYDrnpScqdyctlRXg0HSF5OoCGkeBc8b+o8BBYHuI/u1RoWYX78PbieijU13TBt71/Xf3lw=="
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "BvQniE/cRs8wpEhR3iVWMab3LUgz7QStiVVzlOairH1a7VtqA8Wwsbf4HarVYq6gjoZ2max1U4XeaG/IAdAWIw=="
       },
       "ObsKit.NET": {
         "type": "Direct",
@@ -25,11 +25,11 @@
       },
       "PhotinoX": {
         "type": "Direct",
-        "requested": "[5.4.1, )",
-        "resolved": "5.4.1",
-        "contentHash": "NSWDiOGpjpcYTYPFr/+f+hV1VV1QY5QgeB9RlUekrWacm7NgqS7QbI4EHM6CH/TmRiFN0/pX3A6p66hhIpNRbw==",
+        "requested": "[5.5.0, )",
+        "resolved": "5.5.0",
+        "contentHash": "WpH1uKDo1nChE6lyL2N0CL92iHOTr3Faw625ZeYUHjwpuOGDZR3BxmpuOzJivEc07cvfNqlLeFog4Javgsjntw==",
         "dependencies": {
-          "PhotinoX.Native": "5.4.1"
+          "PhotinoX.Native": "5.5.0"
         }
       },
       "Serilog": {
@@ -49,20 +49,20 @@
       },
       "System.Drawing.Common": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "kBe75KgVcm8soY0BPd5vTSLfC5vjd0O1YN6ApsL4qWnQiLUsOQ2k+PjWwraOI7JEp36mksavW/qz/r0NoSzYuQ==",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "oF5GQr2bzXFe3urMHTPRykuS+OcW2AJOZ2YGBcAqsctQ+2JE7l7Kxqup33ZpM3C2Yfdjurts2fNZL2qnHfY4JA==",
         "dependencies": {
-          "Microsoft.Win32.SystemEvents": "10.0.14"
+          "Microsoft.Win32.SystemEvents": "11.0.0"
         }
       },
       "System.Resources.Extensions": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "omLaXQoAyaXp6U/AdG7JXAITonybgBJN/cajIjpGAvkzC4/Yuu5ECxi2P04pnzEVmNq7NzcZPMQcrLwWdANYbg==",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "lqGMnpPZ/Iikqllh8m9645FTTameoSMAwrtkYR9kz8KMBhBvjXOEUn/hmSdzZ8GJwMgQeUBAiT597N97ka+fkQ==",
         "dependencies": {
-          "System.Formats.Nrbf": "10.0.14"
+          "System.Formats.Nrbf": "11.0.0"
         }
       },
       "Velopack": {
@@ -73,71 +73,87 @@
       },
       "ZstdSharp.Port": {
         "type": "Direct",
-        "requested": "[0.8.8, )",
-        "resolved": "0.8.8",
-        "contentHash": "UIDFkA5DC3en3tOJ3Mof11yBx9kUQLsaeo/oFdvN6Bbkr9E9+VCqfIadHci8cu+I51K2Sl7XYWVl2R/mA75NBQ=="
+        "requested": "[0.9.1, )",
+        "resolved": "0.9.1",
+        "contentHash": "aPp8RlT857yr/2KcUs1VxeSGnsdyJVoUwxcQWl1EWlt540GJ7C8ufR+nRwUX/4M5DQScwL3FkcJxw0cE7UKrAg=="
       },
       "Microsoft.Extensions.FileProviders.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "rAqf2Em2ZjLqNbcLJlboQnXNyJP604F960TsCKNiP00Ur6ExIc1mcwmNb8L2eTRT8RC8UKx/GjecoWcW2Sj7bw==",
+        "resolved": "11.0.0",
+        "contentHash": "e3NvNYCuKZ42qlNCryuSmo+xxlhBZeS2Sh5sIPCn+wRSHc0F9N8oAC+r0ki1Yh/KMfw4H6KLh4p9u4TGWye7fw==",
         "dependencies": {
-          "Microsoft.Extensions.Primitives": "10.0.14"
+          "Microsoft.Extensions.Primitives": "11.0.0"
         }
       },
       "Microsoft.Extensions.Primitives": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "1bbZqqCJTPba3inTADExbp/9PsGVyvGOX3zr6tFr7ySCgVkX9Lpw7BV0TizktNItd3SsbUu1sQfSAYm1GZMoNw=="
+        "resolved": "11.0.0",
+        "contentHash": "HH2akbW2HeY/xeZJA5UceuQQX+1Pv/Kxrz/x4XPoH6wYDtgPIlBeOTZlQXlT+b50b1Ym/xfP+WJCX9FW4uLBXQ=="
       },
       "Microsoft.Win32.SystemEvents": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "axfieK5mj+uS/wLYl0dhlRFWdNP1iKHhx/M6DZNXPCSve7q4TCogw//W6BWGsYhnWuSw55aqheHE0a8l8s1oTw=="
+        "resolved": "11.0.0",
+        "contentHash": "cI7p6SRuPcNTsgoryUpb367r1DhE+69l5XZeAS1UmyU293gwkguh2LPMiCg0YlZUZxBx0CPfXqI59Q/20Dlnvg=="
       },
       "PhotinoX.Native": {
         "type": "Transitive",
-        "resolved": "5.4.1",
-        "contentHash": "jREbSj8i6Mv7T0DD0tJFi7TbY3KRphbuIFtHa/O3DfBl07qkiSIaEMWpkXjB4adjqrJfiqjuTQuuP9H8rsHI4g=="
+        "resolved": "5.5.0",
+        "contentHash": "U377mA4VrD4Lh8LSSTGtlEg0eJtKFnPU74DJYRIMSMhpJBkJWn2u9pm2TewuYSx/d2y4CIfyC6cKyZJoxjdxzg=="
+      },
+      "System.Collections.Immutable": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "Z3pTTvMGhsThIfPDboJDwBY+yCqfNCpYyL4fcPCNo4rVYhlS7Kmg4nkABanRYRSVDPZ3qiXPdGymBzMDuawPNg=="
       },
       "System.Formats.Nrbf": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "pl9R3NfEKEYnU9Dj74AKRpe3tFQEA4tcLepHLOUQVT2vAyTW6E+WeKS3+JydxYnig4hXtLOrLNDcBkUNzm+9FA=="
+        "resolved": "11.0.0",
+        "contentHash": "y74qN1fv91s5+A3a3or4zpAI93l8HE5hJ9aTZlbH6zq7f3tF19luVZAwgk4UAsZ17WUFWU7MyJKDFzjpY/9h3Q==",
+        "dependencies": {
+          "System.Reflection.Metadata": "11.0.0"
+        }
+      },
+      "System.Reflection.Metadata": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "6mLHh96MZR4PJbNH8dUOjCkYWLR7N4FYseSjqGIgEYj8so3j1CvQTpTjouI2jInKnJYSGYLFHwdQEJtMKWvlQQ==",
+        "dependencies": {
+          "System.Collections.Immutable": "11.0.0"
+        }
       }
     },
     "net10.0/linux-x64": {
       "Microsoft.Win32.SystemEvents": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "axfieK5mj+uS/wLYl0dhlRFWdNP1iKHhx/M6DZNXPCSve7q4TCogw//W6BWGsYhnWuSw55aqheHE0a8l8s1oTw=="
+        "resolved": "11.0.0",
+        "contentHash": "cI7p6SRuPcNTsgoryUpb367r1DhE+69l5XZeAS1UmyU293gwkguh2LPMiCg0YlZUZxBx0CPfXqI59Q/20Dlnvg=="
       },
       "PhotinoX.Native": {
         "type": "Transitive",
-        "resolved": "5.4.1",
-        "contentHash": "jREbSj8i6Mv7T0DD0tJFi7TbY3KRphbuIFtHa/O3DfBl07qkiSIaEMWpkXjB4adjqrJfiqjuTQuuP9H8rsHI4g=="
+        "resolved": "5.5.0",
+        "contentHash": "U377mA4VrD4Lh8LSSTGtlEg0eJtKFnPU74DJYRIMSMhpJBkJWn2u9pm2TewuYSx/d2y4CIfyC6cKyZJoxjdxzg=="
       }
     },
     "net10.0/win-x64": {
       "Microsoft.Win32.SystemEvents": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "axfieK5mj+uS/wLYl0dhlRFWdNP1iKHhx/M6DZNXPCSve7q4TCogw//W6BWGsYhnWuSw55aqheHE0a8l8s1oTw=="
+        "resolved": "11.0.0",
+        "contentHash": "cI7p6SRuPcNTsgoryUpb367r1DhE+69l5XZeAS1UmyU293gwkguh2LPMiCg0YlZUZxBx0CPfXqI59Q/20Dlnvg=="
       },
       "PhotinoX.Native": {
         "type": "Transitive",
-        "resolved": "5.4.1",
-        "contentHash": "jREbSj8i6Mv7T0DD0tJFi7TbY3KRphbuIFtHa/O3DfBl07qkiSIaEMWpkXjB4adjqrJfiqjuTQuuP9H8rsHI4g=="
+        "resolved": "5.5.0",
+        "contentHash": "U377mA4VrD4Lh8LSSTGtlEg0eJtKFnPU74DJYRIMSMhpJBkJWn2u9pm2TewuYSx/d2y4CIfyC6cKyZJoxjdxzg=="
       }
     },
     "net10.0-windows10.0.19041": {
       "Microsoft.Extensions.FileProviders.Embedded": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "v+KNMXj2RktQ690ijlFYniH8gggO+EVMjCZSou+NcpI2mKNAT27Dgn2UfiJKbwQ84v2Avp6Mwceqog8gvQn5Cw==",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "oEAGGta0lOG28Puez9be7pcsf+138MrEqN7UNlC/S/HKVj7L0iZtUyfS1hpAKnFmqwmAUgAzyU0CU7cXrlyAiQ==",
         "dependencies": {
-          "Microsoft.Extensions.FileProviders.Abstractions": "10.0.14"
+          "Microsoft.Extensions.FileProviders.Abstractions": "11.0.0"
         }
       },
       "NAudio": {
@@ -154,9 +170,9 @@
       },
       "NuGet.Versioning": {
         "type": "Direct",
-        "requested": "[7.9.0, )",
-        "resolved": "7.9.0",
-        "contentHash": "r4sZuVpVqwSBLe4qYDrnpScqdyctlRXg0HSF5OoCGkeBc8b+o8BBYHuI/u1RoWYX78PbieijU13TBt71/Xf3lw=="
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "BvQniE/cRs8wpEhR3iVWMab3LUgz7QStiVVzlOairH1a7VtqA8Wwsbf4HarVYq6gjoZ2max1U4XeaG/IAdAWIw=="
       },
       "ObsKit.NET": {
         "type": "Direct",
@@ -166,11 +182,11 @@
       },
       "PhotinoX": {
         "type": "Direct",
-        "requested": "[5.4.1, )",
-        "resolved": "5.4.1",
-        "contentHash": "NSWDiOGpjpcYTYPFr/+f+hV1VV1QY5QgeB9RlUekrWacm7NgqS7QbI4EHM6CH/TmRiFN0/pX3A6p66hhIpNRbw==",
+        "requested": "[5.5.0, )",
+        "resolved": "5.5.0",
+        "contentHash": "WpH1uKDo1nChE6lyL2N0CL92iHOTr3Faw625ZeYUHjwpuOGDZR3BxmpuOzJivEc07cvfNqlLeFog4Javgsjntw==",
         "dependencies": {
-          "PhotinoX.Native": "5.4.1"
+          "PhotinoX.Native": "5.5.0"
         }
       },
       "Serilog": {
@@ -190,9 +206,12 @@
       },
       "System.Management": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "ywAltakc72Oe7liNatclpyq8oiLYx0VMSjQvphlsbPbiQ9glrV3JKvn5M2xFbsOzzh8sV3QAiUdmu2AV/ffN7Q=="
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "8x+8Jt/ASauIThRh7yT+kwiR7xmWbPMtTJ3p36EalBuOQZsq6NCqVejO3tlXaYQGb337zOATzrBqAzLgLa86Cg==",
+        "dependencies": {
+          "System.CodeDom": "11.0.0"
+        }
       },
       "Velopack": {
         "type": "Direct",
@@ -213,22 +232,22 @@
       },
       "ZstdSharp.Port": {
         "type": "Direct",
-        "requested": "[0.8.8, )",
-        "resolved": "0.8.8",
-        "contentHash": "UIDFkA5DC3en3tOJ3Mof11yBx9kUQLsaeo/oFdvN6Bbkr9E9+VCqfIadHci8cu+I51K2Sl7XYWVl2R/mA75NBQ=="
+        "requested": "[0.9.1, )",
+        "resolved": "0.9.1",
+        "contentHash": "aPp8RlT857yr/2KcUs1VxeSGnsdyJVoUwxcQWl1EWlt540GJ7C8ufR+nRwUX/4M5DQScwL3FkcJxw0cE7UKrAg=="
       },
       "Microsoft.Extensions.FileProviders.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "rAqf2Em2ZjLqNbcLJlboQnXNyJP604F960TsCKNiP00Ur6ExIc1mcwmNb8L2eTRT8RC8UKx/GjecoWcW2Sj7bw==",
+        "resolved": "11.0.0",
+        "contentHash": "e3NvNYCuKZ42qlNCryuSmo+xxlhBZeS2Sh5sIPCn+wRSHc0F9N8oAC+r0ki1Yh/KMfw4H6KLh4p9u4TGWye7fw==",
         "dependencies": {
-          "Microsoft.Extensions.Primitives": "10.0.14"
+          "Microsoft.Extensions.Primitives": "11.0.0"
         }
       },
       "Microsoft.Extensions.Primitives": {
         "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "1bbZqqCJTPba3inTADExbp/9PsGVyvGOX3zr6tFr7ySCgVkX9Lpw7BV0TizktNItd3SsbUu1sQfSAYm1GZMoNw=="
+        "resolved": "11.0.0",
+        "contentHash": "HH2akbW2HeY/xeZJA5UceuQQX+1Pv/Kxrz/x4XPoH6wYDtgPIlBeOTZlQXlT+b50b1Ym/xfP+WJCX9FW4uLBXQ=="
       },
       "NAudio.Core": {
         "type": "Transitive",
@@ -265,8 +284,8 @@
       },
       "PhotinoX.Native": {
         "type": "Transitive",
-        "resolved": "5.4.1",
-        "contentHash": "jREbSj8i6Mv7T0DD0tJFi7TbY3KRphbuIFtHa/O3DfBl07qkiSIaEMWpkXjB4adjqrJfiqjuTQuuP9H8rsHI4g=="
+        "resolved": "5.5.0",
+        "contentHash": "U377mA4VrD4Lh8LSSTGtlEg0eJtKFnPU74DJYRIMSMhpJBkJWn2u9pm2TewuYSx/d2y4CIfyC6cKyZJoxjdxzg=="
       },
       "SharpGen.Runtime": {
         "type": "Transitive",
@@ -280,6 +299,11 @@
         "dependencies": {
           "SharpGen.Runtime": "2.4.2-beta"
         }
+      },
+      "System.CodeDom": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "jhvI5UbF+HuOQ5k8lyNQN+pM6fn7OSWmVK99qK+EvepjY6Ec+lg3039rvgpvXw+cT135xtzfoPpLbqppois5XA=="
       },
       "System.Numerics.Tensors": {
         "type": "Transitive",
@@ -295,27 +319,33 @@
     "net10.0-windows10.0.19041/linux-x64": {
       "System.Management": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "ywAltakc72Oe7liNatclpyq8oiLYx0VMSjQvphlsbPbiQ9glrV3JKvn5M2xFbsOzzh8sV3QAiUdmu2AV/ffN7Q=="
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "8x+8Jt/ASauIThRh7yT+kwiR7xmWbPMtTJ3p36EalBuOQZsq6NCqVejO3tlXaYQGb337zOATzrBqAzLgLa86Cg==",
+        "dependencies": {
+          "System.CodeDom": "11.0.0"
+        }
       },
       "PhotinoX.Native": {
         "type": "Transitive",
-        "resolved": "5.4.1",
-        "contentHash": "jREbSj8i6Mv7T0DD0tJFi7TbY3KRphbuIFtHa/O3DfBl07qkiSIaEMWpkXjB4adjqrJfiqjuTQuuP9H8rsHI4g=="
+        "resolved": "5.5.0",
+        "contentHash": "U377mA4VrD4Lh8LSSTGtlEg0eJtKFnPU74DJYRIMSMhpJBkJWn2u9pm2TewuYSx/d2y4CIfyC6cKyZJoxjdxzg=="
       }
     },
     "net10.0-windows10.0.19041/win-x64": {
       "System.Management": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "ywAltakc72Oe7liNatclpyq8oiLYx0VMSjQvphlsbPbiQ9glrV3JKvn5M2xFbsOzzh8sV3QAiUdmu2AV/ffN7Q=="
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "8x+8Jt/ASauIThRh7yT+kwiR7xmWbPMtTJ3p36EalBuOQZsq6NCqVejO3tlXaYQGb337zOATzrBqAzLgLa86Cg==",
+        "dependencies": {
+          "System.CodeDom": "11.0.0"
+        }
       },
       "PhotinoX.Native": {
         "type": "Transitive",
-        "resolved": "5.4.1",
-        "contentHash": "jREbSj8i6Mv7T0DD0tJFi7TbY3KRphbuIFtHa/O3DfBl07qkiSIaEMWpkXjB4adjqrJfiqjuTQuuP9H8rsHI4g=="
+        "resolved": "5.5.0",
+        "contentHash": "U377mA4VrD4Lh8LSSTGtlEg0eJtKFnPU74DJYRIMSMhpJBkJWn2u9pm2TewuYSx/d2y4CIfyC6cKyZJoxjdxzg=="
       }
     }
   }
