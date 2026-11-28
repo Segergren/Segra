@@ -881,6 +881,35 @@ namespace Segra.Backend.Media
             }
         }
 
+        /// <summary>
+        /// Changes a content item's bookmarks in its metadata and video file. Never throws.
+        /// </summary>
+        public static async Task UpdateBookmarks(string contentId, Action<List<Bookmark>> update)
+        {
+            try
+            {
+                var contentItem = AppState.Instance.Content.FirstOrDefault(c => c.Id == contentId);
+                if (contentItem == null)
+                    return;
+
+                var content = await UpdateMetadataFile(FolderNames.GetMetadataFilePath(contentItem.Type, contentId), c =>
+                {
+                    c.Bookmarks ??= [];
+                    update(c.Bookmarks);
+                });
+                if (content == null)
+                    return;
+
+                contentItem.Bookmarks = [.. content.Bookmarks];
+                AppState.Instance.NotifyContentUpdated();
+                EmbeddedMetadataService.Schedule(contentId);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Error updating bookmarks of {contentId}: {ex.Message}");
+            }
+        }
+
         public static async Task HandleAddBookmark(JsonElement message)
         {
             try

@@ -1335,6 +1335,16 @@ namespace Segra.Backend.Core.Models
             }
         }
 
+        // Saved replays keep their copies, only added bookmarks reach them
+        public void UpdateBookmarks(Action<List<Bookmark>> update)
+        {
+            lock (_bookmarksLock)
+            {
+                update(Bookmarks);
+            }
+            AppState.Instance.NotifyRecordingUpdated();
+        }
+
         public void AddMatch(GameMatch match)
         {
             lock (_matchesLock)

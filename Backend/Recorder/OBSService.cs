@@ -26,6 +26,7 @@ using static Segra.Backend.Shared.GeneralUtils;
 #if WINDOWS
 using System.Runtime.InteropServices;
 using Segra.Backend.Windows.Display;
+using Segra.Backend.Games.SteamTimeline;
 #endif
 
 namespace Segra.Backend.Recorder
@@ -2483,6 +2484,10 @@ namespace Segra.Backend.Recorder
 
                     // Check if we should discard the session due to no manual bookmarks
                     bool hasManualBookmarks = session.Bookmarks.Any(b => b.Type == BookmarkType.Manual);
+#if WINDOWS
+                    // A game that closed hands over its timeline markers a few seconds later, they correct the bookmarks
+                    await SteamTimelineService.BeforeSaving(session, wait: !discardSession || hasManualBookmarks);
+#endif
                     if (discardSession && !hasManualBookmarks)
                     {
                         Log.Information("Discarding session recording without manual bookmarks");

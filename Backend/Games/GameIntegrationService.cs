@@ -20,6 +20,7 @@ using Segra.Backend.Games.Overwatch;
 using Segra.Backend.Games.Fortnite;
 using Segra.Backend.Games.TheFinals;
 using Segra.Backend.Games.ModernWarfare4;
+using Segra.Backend.Games.SteamTimeline;
 #endif
 
 namespace Segra.Backend.Games
@@ -110,6 +111,10 @@ namespace Segra.Backend.Games
                     _gameIntegration = new TheFinalsIntegration();
                 else if ((igdbId == MODERN_WARFARE_4_IGDB_ID || gameName?.Equals("Call of Duty: Modern Warfare 4", StringComparison.OrdinalIgnoreCase) == true || IsCallOfDutyHq(exePath)) && integrations.ModernWarfare4.Enabled)
                     _gameIntegration = new ModernWarfare4Integration();
+
+                // An integration that reads the game itself knows more than its timeline markers
+                if (_gameIntegration is null or OcrIntegration)
+                    SteamTimelineService.Start(exePath);
 #endif
 
                 if (_gameIntegration == null)
