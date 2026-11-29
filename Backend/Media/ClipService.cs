@@ -694,7 +694,7 @@ namespace Segra.Backend.Media
                 {
                     for (int j = 1; j < targetAudioLayout.Count; j++)
                     {
-                        int srcIdx = audioTrackNames!.FindIndex(n => string.Equals(n, targetAudioLayout[j], StringComparison.OrdinalIgnoreCase));
+                        int srcIdx = FindTrack(audioTrackNames!, targetAudioLayout[j], NameOccurrence(targetAudioLayout, j));
                         if (srcIdx > 0 && (mutedAudioTracks == null || !mutedAudioTracks.Contains(srcIdx)))
                             indivSourceMap[j] = srcIdx;
                     }
@@ -1082,13 +1082,39 @@ namespace Segra.Backend.Media
             foreach (var trackNames in perSegmentTrackNames)
             {
                 if (trackNames == null) continue;
-                foreach (var name in trackNames.Skip(1))
+                for (int i = 1; i < trackNames.Count; i++)
                 {
-                    if (!union.Any(u => string.Equals(u, name, StringComparison.OrdinalIgnoreCase)))
-                        union.Add(name);
+                    if (FindTrack(union, trackNames[i], NameOccurrence(trackNames, i)) < 0)
+                        union.Add(trackNames[i]);
                 }
             }
             return union.Count > 1 ? union : null;
+        }
+
+        // Names can repeat (default mic and speakers are both "Default Device"), so tracks match by name and occurrence
+        private static int NameOccurrence(List<string> trackNames, int index)
+        {
+            int occurrence = 0;
+            for (int i = 1; i < index; i++)
+            {
+                if (string.Equals(trackNames[i], trackNames[index], StringComparison.OrdinalIgnoreCase))
+                    occurrence++;
+            }
+            return occurrence;
+        }
+
+        // Skips the full mix at index 0
+        private static int FindTrack(List<string> trackNames, string name, int occurrence)
+        {
+            for (int i = 1; i < trackNames.Count; i++)
+            {
+                if (!string.Equals(trackNames[i], name, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (occurrence == 0)
+                    return i;
+                occurrence--;
+            }
+            return -1;
         }
 
         private static List<string>? BuildUnionAudioTrackTypes(List<string>? unionNames, List<List<string>?> sourceNames, List<List<string>?> sourceTypes)
@@ -1096,13 +1122,13 @@ namespace Segra.Backend.Media
             if (unionNames == null) return null;
 
             var unionTypes = new List<string>(unionNames.Count) { "mix" };
-            foreach (var unionName in unionNames.Skip(1))
+            for (int unionIndex = 1; unionIndex < unionNames.Count; unionIndex++)
             {
+                int occurrence = NameOccurrence(unionNames, unionIndex);
                 string? type = null;
                 for (int sourceIndex = 0; sourceIndex < sourceNames.Count; sourceIndex++)
                 {
-                    int trackIndex = sourceNames[sourceIndex]?.FindIndex(name =>
-                        string.Equals(name, unionName, StringComparison.OrdinalIgnoreCase)) ?? -1;
+                    int trackIndex = sourceNames[sourceIndex] is { } names ? FindTrack(names, unionNames[unionIndex], occurrence) : -1;
                     if (trackIndex >= 0 && sourceTypes[sourceIndex] != null && trackIndex < sourceTypes[sourceIndex]!.Count)
                     {
                         type = sourceTypes[sourceIndex]![trackIndex];
