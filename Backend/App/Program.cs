@@ -271,6 +271,8 @@ namespace Segra.Backend.App
                 // Picks up sessions still waiting to have their trimmed start freed
                 SpaceReclaimService.Start();
                 DiscordPresenceService.Refresh();
+                if (!string.IsNullOrEmpty(Settings.Instance.Auth.Jwt))
+                    UploadService.CheckStaleUploads();
 
                 if (IsFirstRun)
                 {
