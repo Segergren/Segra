@@ -2039,11 +2039,15 @@ namespace Segra.Backend.Recorder
             _displayMonitorIndex = monitorIndex;
 
 #if WINDOWS
-            // DXGI captures exclusive fullscreen; WGC can't
-            _displaySource = MonitorCapture.FromMonitor(ToObsMonitorIndex(monitorIndex), "display")
-                .SetCaptureMethod(MonitorCaptureMethod.DesktopDuplication);
+            int obsMonitorIndex = ToObsMonitorIndex(monitorIndex);
+            // DXGI captures exclusive fullscreen but only works when OBS's GPU drives the monitor
+            bool useDxgi = IsMonitorOnObsAdapter(obsMonitorIndex);
+            _displaySource = MonitorCapture.FromMonitor(obsMonitorIndex, "display")
+                .SetCaptureMethod(useDxgi ? MonitorCaptureMethod.DesktopDuplication : MonitorCaptureMethod.WindowsGraphicsCapture);
 
-            Log.Information($"Display capture added for monitor {monitorIndex} using DXGI");
+            Log.Information(useDxgi
+                ? $"Display capture added for monitor {monitorIndex} using DXGI"
+                : $"Display capture added for monitor {monitorIndex} using WGC (monitor is on another GPU)");
 #else
             // Linux: on X11 use OBS's xshm screen capture. The PipeWire desktop-portal source is
             // Wayland-oriented and yields black frames on X11, so only use it when actually on Wayland.
@@ -2088,6 +2092,34 @@ namespace Segra.Backend.Recorder
                 .FirstOrDefault(m => string.Equals(m.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
             return monitor?.Index ?? displayIndex;
         }
+
+        private static bool IsMonitorOnObsAdapter(int obsMonitorIndex)
+        {
+            nint handle = MonitorCapture.AvailableMonitors.FirstOrDefault(m => m.Index == obsMonitorIndex)?.Handle ?? 0;
+            if (handle == 0) return true;
+
+            obs_enter_graphics();
+            try
+            {
+                return gs_duplicator_get_monitor_index(handle) != -1;
+            }
+            finally
+            {
+                obs_leave_graphics();
+            }
+        }
+
+        [LibraryImport("obs", EntryPoint = "obs_enter_graphics")]
+        [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+        private static partial void obs_enter_graphics();
+
+        [LibraryImport("obs", EntryPoint = "obs_leave_graphics")]
+        [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+        private static partial void obs_leave_graphics();
+
+        [LibraryImport("obs", EntryPoint = "gs_duplicator_get_monitor_index")]
+        [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+        private static partial int gs_duplicator_get_monitor_index(nint monitor);
 #endif
 
 #if !WINDOWS
