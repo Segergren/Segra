@@ -67,6 +67,7 @@ const RecordingCard: React.FC<RecordingCardProps> = ({ recording, preRecording }
   const currentDisplay =
     (settings.selectedDisplay &&
       state.displays.find((d) => d.deviceId === settings.selectedDisplay!.deviceId)) ||
+    state.displays.find((d) => d.isPrimary) ||
     state.displays[0] ||
     null;
   const sameRatioDisplays = useMemo(() => {

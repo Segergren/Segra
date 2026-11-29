@@ -2040,7 +2040,7 @@ namespace Segra.Backend.Recorder
 
 #if WINDOWS
             // DXGI captures exclusive fullscreen; WGC can't
-            _displaySource = MonitorCapture.FromMonitor(monitorIndex, "display")
+            _displaySource = MonitorCapture.FromMonitor(ToObsMonitorIndex(monitorIndex), "display")
                 .SetCaptureMethod(MonitorCaptureMethod.DesktopDuplication);
 
             Log.Information($"Display capture added for monitor {monitorIndex} using DXGI");
@@ -2074,6 +2074,21 @@ namespace Segra.Backend.Recorder
             // Add to scene (display is behind game capture in layer order)
             _displayItem = _mainScene.AddSource(_displaySource);
         }
+
+#if WINDOWS
+        // OBSKit numbers monitors in EnumDisplayMonitors order, which can differ from AppState.Displays
+        private static int ToObsMonitorIndex(int displayIndex)
+        {
+            var displays = AppState.Instance.Displays;
+            if (displays == null || displayIndex < 0 || displayIndex >= displays.Count)
+                return displayIndex;
+
+            string deviceId = displays[displayIndex].DeviceId;
+            var monitor = MonitorCapture.AvailableMonitors
+                .FirstOrDefault(m => string.Equals(m.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+            return monitor?.Index ?? displayIndex;
+        }
+#endif
 
 #if !WINDOWS
         // The portal, not xrandr, decides which screen is shared, so size the canvas from the stream.
@@ -2157,7 +2172,11 @@ namespace Segra.Backend.Recorder
             int monitorIndex = ResolveSelectedMonitorIndex(warnIfNotFound: true);
             if (_displaySource is MonitorCapture monitorCapture)
             {
+#if WINDOWS
+                monitorCapture.SetMonitor(ToObsMonitorIndex(monitorIndex));
+#else
                 monitorCapture.SetMonitor(monitorIndex);
+#endif
                 _displayMonitorIndex = monitorIndex;
                 Log.Information($"Updated live display capture to monitor {monitorIndex}");
             }
@@ -2187,7 +2206,7 @@ namespace Segra.Backend.Recorder
                 _displayFollowsGame = true;
                 if (index == _displayMonitorIndex) return;
 
-                monitorCapture.SetMonitor(index);
+                monitorCapture.SetMonitor(ToObsMonitorIndex(index));
                 _displayMonitorIndex = index;
                 Log.Information($"Display capture switched to monitor {index} (the game's monitor)");
             }
@@ -2211,12 +2230,12 @@ namespace Segra.Backend.Recorder
 
         /// <summary>
         /// Resolves the monitor index to capture from the selected display setting, falling back to the
-        /// first monitor when no display is selected or the selected one can't be found.
+        /// primary monitor when no display is selected or the selected one can't be found.
         /// </summary>
         private static int ResolveSelectedMonitorIndex(bool warnIfNotFound)
         {
             if (Settings.Instance.SelectedDisplay == null)
-                return 0;
+                return PrimaryDisplayIndex();
 
             int? foundIndex = AppState.Instance.Displays
                 .Select((d, i) => new { Display = d, Index = i })
@@ -2228,14 +2247,20 @@ namespace Segra.Backend.Recorder
                 return foundIndex.Value;
 
             if (warnIfNotFound)
-                _ = MessageService.ShowModal("Display recording", "Could not find selected display. Defaulting to first automatically detected display.", "warning");
+                _ = MessageService.ShowModal("Display recording", "Could not find selected display. Defaulting to the primary display.", "warning");
 
-            return 0;
+            return PrimaryDisplayIndex();
+        }
+
+        private static int PrimaryDisplayIndex()
+        {
+            int index = AppState.Instance.Displays?.FindIndex(d => d.IsPrimary) ?? -1;
+            return index >= 0 ? index : 0;
         }
 
         /// <summary>
         /// Resolves the device id of the display that will be captured, mirroring the selection
-        /// AddMonitorCapture makes (the selected display if found, otherwise the first display).
+        /// AddMonitorCapture makes (the selected display if found, otherwise the primary display).
         /// Used to decide whether to record in HDR.
         /// </summary>
 #if WINDOWS
@@ -2252,7 +2277,7 @@ namespace Segra.Backend.Recorder
                     return match.DeviceId;
             }
 
-            return displays[0].DeviceId;
+            return displays[PrimaryDisplayIndex()].DeviceId;
         }
 
         /// <summary>
