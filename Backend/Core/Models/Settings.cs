@@ -563,6 +563,9 @@ namespace Segra.Backend.Core.Models
             }
         }
 
+        [JsonPropertyName("showReleaseNotes")]
+        public bool ShowReleaseNotes { get; set; } = true;
+
         [JsonPropertyName("airplaneMode")]
         public bool AirplaneMode
         {

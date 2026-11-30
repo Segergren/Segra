@@ -1006,6 +1006,13 @@ namespace Segra.Backend.Core
                 _ = Task.Run(() => UpdateService.GetReleaseNotes(forceCheck: true));
             }
 
+            if (settings.ShowReleaseNotes != updatedSettings.ShowReleaseNotes)
+            {
+                Log.Information($"ShowReleaseNotes changed from '{settings.ShowReleaseNotes}' to '{updatedSettings.ShowReleaseNotes}'");
+                settings.ShowReleaseNotes = updatedSettings.ShowReleaseNotes;
+                hasChanges = true;
+            }
+
             if (settings.RunOnStartup != updatedSettings.RunOnStartup)
             {
                 Log.Information($"RunOnStartup changed from '{settings.RunOnStartup}' to '{updatedSettings.RunOnStartup}'");

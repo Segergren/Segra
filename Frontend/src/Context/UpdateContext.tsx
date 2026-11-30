@@ -9,6 +9,7 @@ import { useModal } from './ModalContext';
 import ReleaseNotesModal from '../Components/ReleaseNotesModal';
 import { ReleaseNotesContext } from '../App';
 import { sendMessageToBackend } from '../Utils/MessageUtils';
+import { useSettings } from './SettingsContext';
 
 export interface UpdateProgress {
   version: string;
@@ -35,6 +36,11 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [canSelfUpdate, setCanSelfUpdate] = useState<boolean>(true);
   const { openModal, closeModal } = useModal();
   const versionCheckHandled = useRef(false);
+  const { showReleaseNotes } = useSettings();
+  const showReleaseNotesRef = useRef(showReleaseNotes);
+  useEffect(() => {
+    showReleaseNotesRef.current = showReleaseNotes;
+  }, [showReleaseNotes]);
 
   // Mocked update info for testing purposes
   // Uncomment the following useEffect to use mocked data
@@ -84,7 +90,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           const previous = localStorage.getItem('loadedAppVersion');
           if (previous !== backendVersion) {
             localStorage.setItem('loadedAppVersion', backendVersion);
-            if (previous && /^\d+\.\d+/.test(previous)) {
+            if (showReleaseNotesRef.current && previous && /^\d+\.\d+/.test(previous)) {
               openReleaseNotesModal(previous);
             }
           }
@@ -100,7 +106,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      if (isShowReleaseNotesMessage(message)) {
+      if (isShowReleaseNotesMessage(message) && showReleaseNotesRef.current) {
         openReleaseNotesModal(message.content);
       }
     };

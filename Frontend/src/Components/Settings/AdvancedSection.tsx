@@ -121,6 +121,19 @@ export default function AdvancedSection({
             <span className="inline-block">View Release Notes</span>
           </Button>
         </div>
+        <label className="flex items-center gap-3 cursor-pointer p-3 mt-4 bg-base-200 rounded-lg border border-base-400">
+          <input
+            type="checkbox"
+            name="showReleaseNotes"
+            checked={settings.showReleaseNotes}
+            onChange={(e) => updateSettings({ showReleaseNotes: e.target.checked })}
+            className="checkbox checkbox-primary checkbox-sm"
+          />
+          <div>
+            <span className="font-semibold">Show release notes</span>
+            <div className="text-sm opacity-70 mt-0.5">Opens what's new after Segra updates.</div>
+          </div>
+        </label>
       </div>
 
       <div className="p-4 bg-base-300 rounded-lg shadow-md border border-base-400">

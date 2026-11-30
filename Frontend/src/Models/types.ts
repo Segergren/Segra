@@ -384,6 +384,7 @@ export interface Settings {
   startupWindowMode: StartupWindowMode; // Window state when launched from startup
   closeButtonAction: CloseButtonAction;
   receiveBetaUpdates: boolean;
+  showReleaseNotes: boolean;
   airplaneMode: boolean; // Hides cloud account/login/upload features and signs the user out
   recordingMode: RecordingMode;
   replayBufferDuration: number; // in seconds
@@ -497,6 +498,7 @@ export const initialSettings: Settings = {
   startupWindowMode: 'Minimized',
   closeButtonAction: 'Minimize',
   receiveBetaUpdates: false,
+  showReleaseNotes: true,
   airplaneMode: false,
   recordingMode: 'Hybrid',
   replayBufferDuration: 30,
