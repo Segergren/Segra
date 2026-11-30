@@ -213,6 +213,78 @@ namespace Segra.Backend.Windows.Display
         }
 
         /// <summary>
+        /// Returns the LUID of the GPU that drives the display, or null when it isn't active or can't be read.
+        /// </summary>
+        public static long? GetDisplayAdapterLuid(string? deviceId)
+        {
+            if (string.IsNullOrEmpty(deviceId))
+                return null;
+
+            try
+            {
+                if (!TryQueryPaths(out var paths, out _, out uint pathCount, out _))
+                    return null;
+
+                for (int i = 0; i < pathCount; i++)
+                {
+                    var target = paths[i].targetInfo;
+                    var name = new DISPLAYCONFIG_TARGET_DEVICE_NAME();
+                    name.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+                    name.header.size = (uint)Marshal.SizeOf<DISPLAYCONFIG_TARGET_DEVICE_NAME>();
+                    name.header.adapterId = target.adapterId;
+                    name.header.id = target.id;
+
+                    if (DisplayConfigGetDeviceInfo(ref name) == ERROR_SUCCESS &&
+                        string.Equals(name.monitorDevicePath, deviceId, StringComparison.OrdinalIgnoreCase))
+                        return ToInt64(paths[i].sourceInfo.adapterId);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("Could not read the GPU of display {DeviceId}: {Message}", deviceId, ex.Message);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Returns the LUID of the DXGI adapter at <paramref name="index"/>, in the order libobs enumerates them.
+        /// </summary>
+        public static unsafe long? GetDxgiAdapterLuid(uint index)
+        {
+            Guid iid = new("770aae78-f26f-4dba-a829-253c83d1b387"); // IDXGIFactory1
+            if (CreateDXGIFactory1(in iid, out nint factory) < 0 || factory == 0)
+                return null;
+
+            nint adapter = 0;
+            try
+            {
+                nint* factoryVtbl = *(nint**)factory;
+                // IDXGIFactory1::EnumAdapters1
+                if (((delegate* unmanaged<nint, uint, nint*, int>)factoryVtbl[12])(factory, index, &adapter) < 0 || adapter == 0)
+                    return null;
+
+                // IDXGIAdapter::GetDesc into DXGI_ADAPTER_DESC, whose AdapterLuid sits at byte 296
+                byte* desc = stackalloc byte[304];
+                nint* adapterVtbl = *(nint**)adapter;
+                if (((delegate* unmanaged<nint, byte*, int>)adapterVtbl[8])(adapter, desc) < 0)
+                    return null;
+                return *(long*)(desc + 296);
+            }
+            finally
+            {
+                if (adapter != 0) Release(adapter);
+                Release(factory);
+            }
+
+            static void Release(nint unknown) => ((delegate* unmanaged<nint, uint>)(*(nint**)unknown)[2])(unknown);
+        }
+
+        [DllImport("dxgi.dll")]
+        private static extern int CreateDXGIFactory1(in Guid riid, out nint factory);
+
+        private static long ToInt64(LUID luid) => ((long)luid.HighPart << 32) | luid.LowPart;
+
+        /// <summary>
         /// One active display, as reported by the CCD API.
         /// </summary>
         public sealed record ActiveDisplay(

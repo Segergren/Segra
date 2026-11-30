@@ -2095,31 +2095,15 @@ namespace Segra.Backend.Recorder
 
         private static bool IsMonitorOnObsAdapter(int obsMonitorIndex)
         {
-            nint handle = MonitorCapture.AvailableMonitors.FirstOrDefault(m => m.Index == obsMonitorIndex)?.Handle ?? 0;
-            if (handle == 0) return true;
+            var monitor = MonitorCapture.AvailableMonitors.FirstOrDefault(m => m.Index == obsMonitorIndex);
+            if (monitor == null) return true;
 
-            obs_enter_graphics();
-            try
-            {
-                return gs_duplicator_get_monitor_index(handle) != -1;
-            }
-            finally
-            {
-                obs_leave_graphics();
-            }
+            // Hybrid laptops also list the iGPU's panel under the dGPU, so compare the GPU that actually drives it.
+            // libobs always runs on adapter 0.
+            long? monitorLuid = DisplayConfigService.GetDisplayAdapterLuid(monitor.DeviceId);
+            long? obsLuid = DisplayConfigService.GetDxgiAdapterLuid(0);
+            return monitorLuid == null || obsLuid == null || monitorLuid == obsLuid;
         }
-
-        [LibraryImport("obs", EntryPoint = "obs_enter_graphics")]
-        [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
-        private static partial void obs_enter_graphics();
-
-        [LibraryImport("obs", EntryPoint = "obs_leave_graphics")]
-        [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
-        private static partial void obs_leave_graphics();
-
-        [LibraryImport("obs", EntryPoint = "gs_duplicator_get_monitor_index")]
-        [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
-        private static partial int gs_duplicator_get_monitor_index(nint monitor);
 #endif
 
 #if !WINDOWS
