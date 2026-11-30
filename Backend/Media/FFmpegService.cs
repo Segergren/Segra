@@ -241,6 +241,10 @@ namespace Segra.Backend.Media
         /// </summary>
         public static async Task<string?> DetectVideoCodec(string filePath)
         {
+            // Reading the MP4 index is much faster than starting ffmpeg
+            if ((await Mp4BoxReader.ReadVideoInfoAsync(filePath))?.Codec is { } codec)
+                return codec;
+
             try
             {
                 var processStartInfo = new ProcessStartInfo
@@ -584,7 +588,9 @@ namespace Segra.Backend.Media
 
             try
             {
-                bool isHdr = ExtractIsHdr(await GetMetadata(filePath));
+                // Reading the MP4 index is much faster than starting ffmpeg
+                bool isHdr = (await Mp4BoxReader.ReadVideoInfoAsync(filePath))?.IsHdr
+                             ?? ExtractIsHdr(await GetMetadata(filePath));
                 _hdrCache[cacheKey] = isHdr;
                 return isHdr;
             }
@@ -604,6 +610,10 @@ namespace Segra.Backend.Media
         /// </summary>
         public static async Task<(int Width, int Height, bool IsHdr)?> GetVideoFormat(string filePath)
         {
+            // Reading the MP4 index is much faster than starting ffmpeg
+            if (await Mp4BoxReader.ReadVideoInfoAsync(filePath) is { Width: > 0, Height: > 0, IsHdr: { } isHdr } info)
+                return (info.Width, info.Height, isHdr);
+
             try
             {
                 // Longer than the default timeout, since a sleeping drive can take seconds to spin up
@@ -741,6 +751,10 @@ namespace Segra.Backend.Media
         {
             for (int attempt = 1; attempt <= maxRetries; attempt++)
             {
+                // Reading the MP4 index is much faster than starting ffmpeg
+                if (await Mp4BoxReader.ReadVideoInfoAsync(videoFilePath) is { Duration.Ticks: > 0 } info)
+                    return info.Duration;
+
                 try
                 {
                     string metadata = await GetMetadata(videoFilePath);

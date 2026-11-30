@@ -72,10 +72,194 @@ namespace Segra.Backend.Media
             }
         }
 
-        // Scans top-level boxes and returns the payload bytes of the first box
-        // matching `fourCc`, or null if not found. Handles both 32-bit and
-        // 64-bit box sizes and the "extends to end-of-file" sentinel.
+        /// <summary>
+        /// Returns the duration and video format from the file's index, or null when the file isn't
+        /// parsable as ISO-BMFF or has no video track.
+        /// </summary>
+        public static async Task<VideoInfo?> ReadVideoInfoAsync(string filePath)
+        {
+            try
+            {
+                await using var fs = new FileStream(
+                    filePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite,
+                    bufferSize: 4096,
+                    useAsync: true);
+
+                byte[]? moov = await ReadTopLevelBoxPayloadAsync(fs, "moov");
+                if (moov == null) return null;
+
+                var timescales = new Dictionary<uint, uint>();
+                VideoInfo? info = ParseVideoInfo(moov, timescales);
+                // Unfinished fragmented recordings only have a duration in their fragments
+                if (info != null && info.Duration <= TimeSpan.Zero)
+                    info = info with { Duration = await ReadFragmentedDurationAsync(fs, timescales) };
+                return info;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Mp4BoxReader failed for {filePath}: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static VideoInfo? ParseVideoInfo(byte[] moov, Dictionary<uint, uint> timescales)
+        {
+            double duration = 0;
+            double longestTrack = 0;
+            bool hasVideo = false;
+            string? codec = null;
+            int width = 0, height = 0;
+            bool? isHdr = null;
+
+            foreach (var box in EnumerateBoxes(moov, 0, moov.Length))
+            {
+                if (box.Type == "mvhd")
+                {
+                    duration = ReadDurationSeconds(moov, box.PayloadStart);
+                    continue;
+                }
+                if (box.Type != "trak" || FindChild(moov, box, "mdia") is not { } mdia) continue;
+
+                if (FindChild(moov, mdia, "mdhd") is { } mdhd)
+                {
+                    longestTrack = Math.Max(longestTrack, ReadDurationSeconds(moov, mdhd.PayloadStart));
+                    // tkhd and mdhd share the layout up to here: track_id and timescale sit at the same offset
+                    if (FindChild(moov, box, "tkhd") is { } tkhd)
+                        timescales[ReadUInt32BE(moov, tkhd.PayloadStart + VersionedOffset(moov, tkhd.PayloadStart))] =
+                            ReadUInt32BE(moov, mdhd.PayloadStart + VersionedOffset(moov, mdhd.PayloadStart));
+                }
+
+                if (hasVideo || FindChild(moov, mdia, "hdlr") is not { PayloadLength: >= 12 } hdlr ||
+                    Encoding.ASCII.GetString(moov, hdlr.PayloadStart + 8, 4) != "vide")
+                    continue;
+                hasVideo = true;
+
+                if (FindChild(moov, mdia, "minf") is not { } minf ||
+                    FindChild(moov, minf, "stbl") is not { } stbl ||
+                    FindChild(moov, stbl, "stsd") is not { PayloadLength: > 8 } stsd)
+                    continue;
+                BoxSpan entry = EnumerateBoxes(moov, stsd.PayloadStart + 8, stsd.PayloadLength - 8).FirstOrDefault();
+
+                // Names as ffmpeg reports them; anything else falls back to ffmpeg
+                codec = entry.Type switch
+                {
+                    "avc1" or "avc3" => "h264",
+                    "hvc1" or "hev1" => "hevc",
+                    "av01" => "av1",
+                    "vp09" => "vp9",
+                    _ => null,
+                };
+
+                // A visual sample entry has 78 bytes of fixed fields, with width and height at 24 and 26
+                if (entry.PayloadLength <= 78) continue;
+                width = ReadUInt16BE(moov, entry.PayloadStart + 24);
+                height = ReadUInt16BE(moov, entry.PayloadStart + 26);
+                foreach (var child in EnumerateBoxes(moov, entry.PayloadStart + 78, entry.PayloadLength - 78))
+                {
+                    if (child.Type != "colr" || child.PayloadLength < 10) continue;
+                    string colourType = Encoding.ASCII.GetString(moov, child.PayloadStart, 4);
+                    if (colourType is not ("nclx" or "nclc")) continue;
+                    // Transfer characteristics: 16 = PQ (smpte2084), 18 = HLG (arib-std-b67)
+                    isHdr = ReadUInt16BE(moov, child.PayloadStart + 6) is 16 or 18;
+                    break;
+                }
+            }
+
+            if (!hasVideo) return null;
+            if (duration <= 0) duration = longestTrack;
+            return new VideoInfo(TimeSpan.FromSeconds(duration), codec, width, height, isHdr);
+        }
+
+        // Duration of an mvhd or mdhd box, or 0 when unknown
+        private static double ReadDurationSeconds(byte[] data, int payloadStart)
+        {
+            int offset = payloadStart + VersionedOffset(data, payloadStart);
+            uint timescale = ReadUInt32BE(data, offset);
+            ulong duration = data[payloadStart] == 1 ? ReadUInt64BE(data, offset + 4) : ReadUInt32BE(data, offset + 4);
+            if (timescale == 0 || duration == uint.MaxValue || duration == ulong.MaxValue) return 0;
+            return (double)duration / timescale;
+        }
+
+        // Skips the version/flags and the creation and modification times, which are 64-bit in version 1
+        private static int VersionedOffset(byte[] data, int payloadStart) => data[payloadStart] == 1 ? 20 : 12;
+
+        private static async Task<TimeSpan> ReadFragmentedDurationAsync(FileStream fs, Dictionary<uint, uint> timescales)
+        {
+            var ends = new Dictionary<uint, ulong>();
+            await foreach (byte[] moof in ReadTopLevelBoxPayloadsAsync(fs, "moof"))
+                ReadFragmentEnds(moof, ends);
+
+            double seconds = 0;
+            foreach (var (trackId, end) in ends)
+            {
+                if (timescales.TryGetValue(trackId, out uint timescale) && timescale > 0)
+                    seconds = Math.Max(seconds, (double)end / timescale);
+            }
+            return TimeSpan.FromSeconds(seconds);
+        }
+
+        // Records where each track fragment ends: its tfdt base time plus its sample durations
+        private static void ReadFragmentEnds(byte[] moof, Dictionary<uint, ulong> ends)
+        {
+            foreach (var traf in EnumerateBoxes(moof, 0, moof.Length))
+            {
+                if (traf.Type != "traf") continue;
+
+                uint trackId = 0, defaultDuration = 0;
+                ulong baseTime = 0, total = 0;
+                foreach (var box in EnumerateBoxes(moof, traf.PayloadStart, traf.PayloadLength))
+                {
+                    int p = box.PayloadStart;
+                    uint flags = ReadUInt32BE(moof, p) & 0xFFFFFF;
+                    if (box.Type == "tfhd")
+                    {
+                        trackId = ReadUInt32BE(moof, p + 4);
+                        int offset = p + 8;
+                        if ((flags & 0x1) != 0) offset += 8; // base data offset
+                        if ((flags & 0x2) != 0) offset += 4; // sample description index
+                        if ((flags & 0x8) != 0) defaultDuration = ReadUInt32BE(moof, offset);
+                    }
+                    else if (box.Type == "tfdt")
+                    {
+                        baseTime = moof[p] == 1 ? ReadUInt64BE(moof, p + 4) : ReadUInt32BE(moof, p + 4);
+                    }
+                    else if (box.Type == "trun")
+                    {
+                        uint count = ReadUInt32BE(moof, p + 4);
+                        int offset = p + 8;
+                        if ((flags & 0x1) != 0) offset += 4; // data offset
+                        if ((flags & 0x4) != 0) offset += 4; // first sample flags
+                        bool hasDuration = (flags & 0x100) != 0;
+                        int stride = 4 * System.Numerics.BitOperations.PopCount(flags & 0xF00);
+                        if (!hasDuration)
+                        {
+                            total += (ulong)count * defaultDuration;
+                            continue;
+                        }
+                        for (uint i = 0; i < count && offset + 4 <= box.PayloadStart + box.PayloadLength; i++, offset += stride)
+                            total += ReadUInt32BE(moof, offset);
+                    }
+                }
+
+                ulong end = baseTime + total;
+                if (!ends.TryGetValue(trackId, out ulong current) || end > current)
+                    ends[trackId] = end;
+            }
+        }
+
         private static async Task<byte[]?> ReadTopLevelBoxPayloadAsync(FileStream fs, string fourCc)
+        {
+            await foreach (byte[] payload in ReadTopLevelBoxPayloadsAsync(fs, fourCc))
+                return payload;
+            return null;
+        }
+
+        // Yields the payload of every top-level box matching `fourCc`, stopping at the first box that
+        // doesn't fit in the file. Handles 32-bit and 64-bit box sizes and the "extends to end-of-file" sentinel.
+        private static async IAsyncEnumerable<byte[]> ReadTopLevelBoxPayloadsAsync(FileStream fs, string fourCc)
         {
             long fileSize = fs.Length;
             long pos = 0;
@@ -108,22 +292,20 @@ namespace Segra.Backend.Media
                     payloadStart = pos + 8;
                 }
 
-                if (totalBoxSize < 8 || pos + totalBoxSize > fileSize) return null;
+                if (totalBoxSize < 8 || pos + totalBoxSize > fileSize) yield break;
 
                 if (type == fourCc)
                 {
                     long payloadSize = (pos + totalBoxSize) - payloadStart;
-                    if (payloadSize < 0 || payloadSize > int.MaxValue) return null;
+                    if (payloadSize < 0 || payloadSize > int.MaxValue) yield break;
                     byte[] payload = new byte[payloadSize];
                     fs.Position = payloadStart;
                     await fs.ReadExactlyAsync(payload);
-                    return payload;
+                    yield return payload;
                 }
 
                 pos += totalBoxSize;
             }
-
-            return null;
         }
 
         // Walks `trak` boxes inside the moov payload and, for each audio trak,
@@ -360,4 +542,10 @@ namespace Segra.Backend.Media
     /// Files whose bytes match can be joined by stream copy.
     /// </summary>
     internal sealed record StreamFormats(byte[] Video, byte[] Audio);
+
+    /// <summary>
+    /// Duration and first video track format. Codec uses ffmpeg's names and is null when unrecognized;
+    /// IsHdr is null when the file has no colr box.
+    /// </summary>
+    internal sealed record VideoInfo(TimeSpan Duration, string? Codec, int Width, int Height, bool? IsHdr);
 }
