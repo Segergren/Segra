@@ -889,42 +889,81 @@ namespace Segra.Backend.Media
         }
 
         /// <summary>
-        /// Extracts audio as PCM data for waveform generation. When audioStreamCount
-        /// is above 1, mixes that many streams together via amix so the waveform
-        /// represents every audio device. Otherwise only the first audio stream is decoded.
+        /// Streams decoded mono 16-bit PCM audio from FFmpeg's stdout to the consumer.
+        /// When audioStreamCount is above 1, mixes that many streams together via amix so
+        /// the waveform represents every audio device. Otherwise only the first audio stream is decoded.
         /// </summary>
-        public static async Task ExtractPcmAudio(string inputFilePath, string outputPcmPath, int sampleRate = 11025, int audioStreamCount = 1)
+        public static async Task StreamPcmAudio(string inputFilePath, Func<Stream, Task> consumePcm, int sampleRate = 11025, int audioStreamCount = 1)
         {
-            var args = new List<string>
+            if (!FFmpegExists())
             {
-                "-i", inputFilePath,
-                "-vn",
+                throw new FileNotFoundException($"FFmpeg executable not found at: {FFmpegExecutable}");
+            }
+
+            var processStartInfo = new ProcessStartInfo
+            {
+                FileName = GetFFmpegPath(),
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
             };
+
+            processStartInfo.ArgumentList.Add("-loglevel");
+            processStartInfo.ArgumentList.Add("level+info");
+            processStartInfo.ArgumentList.Add("-i");
+            processStartInfo.ArgumentList.Add(inputFilePath);
+            processStartInfo.ArgumentList.Add("-vn");
 
             if (audioStreamCount > 1)
             {
                 var inputs = string.Concat(Enumerable.Range(0, audioStreamCount).Select(i => $"[0:a:{i}]"));
-                args.Add("-filter_complex");
-                args.Add($"{inputs}amix=inputs={audioStreamCount}:normalize=0[aout]");
-                args.Add("-map");
-                args.Add("[aout]");
+                processStartInfo.ArgumentList.Add("-filter_complex");
+                processStartInfo.ArgumentList.Add($"{inputs}amix=inputs={audioStreamCount}:normalize=0[aout]");
+                processStartInfo.ArgumentList.Add("-map");
+                processStartInfo.ArgumentList.Add("[aout]");
             }
             else
             {
-                args.Add("-map");
-                args.Add("0:a:0");
+                processStartInfo.ArgumentList.Add("-map");
+                processStartInfo.ArgumentList.Add("0:a:0");
             }
 
-            args.AddRange(new[]
-            {
-                "-ac", "1",
-                "-ar", sampleRate.ToString(CultureInfo.InvariantCulture),
-                "-f", "s16le",
-                "-acodec", "pcm_s16le",
-                outputPcmPath
-            });
+            processStartInfo.ArgumentList.Add("-ac");
+            processStartInfo.ArgumentList.Add("1");
+            processStartInfo.ArgumentList.Add("-ar");
+            processStartInfo.ArgumentList.Add(sampleRate.ToString(CultureInfo.InvariantCulture));
+            processStartInfo.ArgumentList.Add("-f");
+            processStartInfo.ArgumentList.Add("s16le");
+            processStartInfo.ArgumentList.Add("-acodec");
+            processStartInfo.ArgumentList.Add("pcm_s16le");
+            processStartInfo.ArgumentList.Add("pipe:1");
 
-            await RunSimple(args);
+            var errors = new FFmpegErrorCollector();
+            using var process = new Process { StartInfo = processStartInfo };
+            process.ErrorDataReceived += (_, e) =>
+            {
+                if (!string.IsNullOrEmpty(e.Data)) errors.Add(e.Data);
+            };
+
+            process.Start();
+            process.BeginErrorReadLine();
+
+            try
+            {
+                await consumePcm(process.StandardOutput.BaseStream);
+                await process.WaitForExitAsync();
+
+                if (process.ExitCode != 0)
+                {
+                    throw new FFmpegException(process.ExitCode, errors.Detail);
+                }
+            }
+            catch
+            {
+                try { if (!process.HasExited) process.Kill(); } catch { }
+                throw;
+            }
         }
     }
 }
