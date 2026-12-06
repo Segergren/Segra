@@ -293,29 +293,6 @@ namespace Segra.Backend.Games
             return pids;
         }
 
-        // Linux stop path: resolve the exe once and compare against the tracked recording.
-        private static void HandleProcessStopped(int pid)
-        {
-            try
-            {
-                var recordingPid = AppState.Instance.Recording?.Pid;
-                var preRecordingPid = AppState.Instance.PreRecording?.Pid;
-
-                bool matchesRecordingPid = recordingPid.HasValue && pid == recordingPid.Value;
-                bool matchesPreRecordingPid = preRecordingPid.HasValue && pid == preRecordingPid.Value;
-
-                if (matchesRecordingPid || matchesPreRecordingPid)
-                {
-                    Log.Information($"[OnTrackedProcessExited] PID {pid} is no longer running. Stopping recording.");
-                    _ = Task.Run(() => OBSService.StopRecording(pid));
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"[HandleProcessStopped] Exception: {ex.Message}");
-            }
-        }
-
         // A Steam Proton/Wine game shows up here only as a Wine/runtime wrapper; the real game is a
         // Windows .exe. These are the wrapper binaries to look past.
         private static bool LooksLikeSteamRuntimeProcess(string exePath) =>
@@ -471,41 +448,30 @@ namespace Segra.Backend.Games
             }
         }
 
-#if WINDOWS
+        // Shared stop-of-process handling: compare the exited PID directly against the tracked recording.
+        // The process has already exited by the time polling notices it is gone, so resolving its path
+        // would only fail (and on Windows trigger the WMI fallback on every exiting process).
         private static void HandleProcessStopped(int pid)
         {
-            if (AppState.Instance.Recording == null && AppState.Instance.PreRecording == null) return;
-
             try
             {
-                string exePath = ResolveProcessPath(pid);
-
-                if (IsIrrelevantProcessPath(exePath)) return;
-
-                string fileNameWithExtension = Path.GetFileName(exePath);
-
-                Log.Information($"[OnProcessStopped] Application stopped: PID {pid}, Path: {exePath}");
-
                 var recordingPid = AppState.Instance.Recording?.Pid;
                 var preRecordingPid = AppState.Instance.PreRecording?.Pid;
-                var recordingFileName = AppState.Instance.Recording?.FileName;
 
-                bool matchesFileName = !string.IsNullOrEmpty(recordingFileName) && fileNameWithExtension == recordingFileName;
                 bool matchesRecordingPid = recordingPid.HasValue && pid == recordingPid.Value;
                 bool matchesPreRecordingPid = preRecordingPid.HasValue && pid == preRecordingPid.Value;
 
-                if (matchesFileName || matchesRecordingPid || matchesPreRecordingPid)
+                if (matchesRecordingPid || matchesPreRecordingPid)
                 {
-                    Log.Information($"[OnTrackedProcessExited] Confirmed that PID {pid} is no longer running. Stopping recording.");
+                    Log.Information($"[OnTrackedProcessExited] PID {pid} is no longer running. Stopping recording.");
                     _ = Task.Run(() => OBSService.StopRecording(pid));
                 }
             }
             catch (Exception ex)
             {
-                Log.Error($"[OnProcessStopped] Exception: {ex.Message}");
+                Log.Error($"[HandleProcessStopped] Exception: {ex.Message}");
             }
         }
-#endif
 
         private static void StartGameRecording(int pid, string exePath)
         {
