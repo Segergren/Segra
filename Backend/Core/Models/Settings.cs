@@ -99,6 +99,7 @@ namespace Segra.Backend.Core.Models
         private List<int> _copyCompressSizesMb = new List<int> { 20, 50, 100, 500 };
         private float _soundEffectsVolume = 0.5f;
         private bool _showNewBadgeOnVideos = false;
+        private string _theme = "segra";
         private bool _showGameBackground = true;
         private bool _showAudioWaveformInTimeline = true;
         private bool _showBookmarksInFullscreen = true;
@@ -851,6 +852,19 @@ namespace Segra.Backend.Core.Models
                 if (_showNewBadgeOnVideos != value)
                 {
                     _showNewBadgeOnVideos = value;
+                }
+            }
+        }
+
+        [JsonPropertyName("theme")]
+        public string Theme
+        {
+            get => _theme;
+            set
+            {
+                if (_theme != value && !string.IsNullOrWhiteSpace(value))
+                {
+                    _theme = value;
                 }
             }
         }
