@@ -111,6 +111,7 @@ namespace Segra.Backend.Games
         private static extern bool EnumProcesses([Out] int[] processIds, int size, out int bytesReturned);
 
         private static int[] _pidBuffer = new int[1024];
+        private static HashSet<int> _currentPids = new();
 
         private static void Start()
         {
@@ -118,7 +119,7 @@ namespace Segra.Backend.Games
             InitializeDriveMappings();
 
             // Polled here because WMI process events make the WMI service enumerate every process each second
-            _knownPids = EnumerateProcessIds();
+            EnumerateProcessIds(_knownPids);
             _procPollTimer = new System.Threading.Timer(_ => PollProcesses(), null, 1000, 1000);
 
             // Start periodic process scanning for games that might not trigger foreground events
@@ -132,11 +133,10 @@ namespace Segra.Backend.Games
             if (Interlocked.Exchange(ref _pollInProgress, 1) == 1) return;
             try
             {
-                var current = EnumerateProcessIds();
                 // A failed snapshot must not look like every process exited
-                if (current.Count == 0) return;
+                if (!EnumerateProcessIds(_currentPids) || _currentPids.Count == 0) return;
 
-                foreach (int pid in current)
+                foreach (int pid in _currentPids)
                 {
                     if (!_knownPids.Contains(pid))
                         HandleProcessStarted(pid, ResolveProcessPath(pid));
@@ -144,11 +144,11 @@ namespace Segra.Backend.Games
 
                 foreach (int pid in _knownPids)
                 {
-                    if (!current.Contains(pid))
+                    if (!_currentPids.Contains(pid))
                         HandleProcessStopped(pid);
                 }
 
-                _knownPids = current;
+                (_knownPids, _currentPids) = (_currentPids, _knownPids);
             }
             catch (Exception ex)
             {
@@ -160,16 +160,22 @@ namespace Segra.Backend.Games
             }
         }
 
-        private static HashSet<int> EnumerateProcessIds()
+        private static bool EnumerateProcessIds(HashSet<int> target)
         {
             while (true)
             {
                 if (!EnumProcesses(_pidBuffer, _pidBuffer.Length * sizeof(int), out int bytes))
-                    return [];
+                    return false;
 
                 // A full buffer may have cut the list short
                 if (bytes < _pidBuffer.Length * sizeof(int))
-                    return new HashSet<int>(new ArraySegment<int>(_pidBuffer, 0, bytes / sizeof(int)));
+                {
+                    target.Clear();
+                    int count = bytes / sizeof(int);
+                    for (int i = 0; i < count; i++)
+                        target.Add(_pidBuffer[i]);
+                    return true;
+                }
 
                 _pidBuffer = new int[_pidBuffer.Length * 2];
             }
