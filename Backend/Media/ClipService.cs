@@ -108,7 +108,10 @@ namespace Segra.Backend.Media
                 List<string> sourceVideos = inputFilePaths.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 bool joinsVideos = !createSeparateClips && sourceVideos.Count > 1;
                 List<WebcamLayer?> webcams = segments.Select(GetVisibleWebcam).ToList();
-                bool copyVideo = copyMatchingVideo && joinsVideos && webcams.All(w => w == null) && await HaveSameStreamFormats(sourceVideos, includeAudio: false);
+                bool streamCopyRequested = Settings.Instance.ClipStreamCopy;
+                bool copyVideo = joinsVideos
+                    ? (copyMatchingVideo || streamCopyRequested) && webcams.All(w => w == null) && await HaveSameStreamFormats(sourceVideos, includeAudio: false)
+                    : streamCopyRequested && !createSeparateClips && webcams.All(w => w == null);
                 Dictionary<string, string?> joinVideoFilters = joinsVideos && !copyVideo
                     ? await BuildJoinVideoFilters(sourceVideos)
                     : new Dictionary<string, string?>();
@@ -132,7 +135,8 @@ namespace Segra.Backend.Media
                     List<string>? targetLayout = Settings.Instance.ClipKeepSeparateAudioTracks ? unionAudioLayout : null;
                     joinVideoFilters.TryGetValue(inputFilePath, out string? videoFilter);
 
-                    await ExtractClip(id, inputFilePath, tempFileName, segment.StartTime, segment.EndTime, segmentTrackNames, segment.MutedAudioTracks, segment.AudioTrackVolumes, targetLayout, videoFilter, joinsVideos, copyVideo, webcams[segmentIndex], progress =>
+                    bool segmentCopyVideo = copyVideo || (createSeparateClips && streamCopyRequested && webcams[segmentIndex] == null);
+                    await ExtractClip(id, inputFilePath, tempFileName, segment.StartTime, segment.EndTime, segmentTrackNames, segment.MutedAudioTracks, segment.AudioTrackVolumes, targetLayout, videoFilter, joinsVideos, segmentCopyVideo, webcams[segmentIndex], progress =>
                     {
                         double clampedProgress = Math.Min(progress, 1.0);
                         double currentProgress = (processedDuration + (clampedProgress * clipDuration)) / totalDuration * 95;
