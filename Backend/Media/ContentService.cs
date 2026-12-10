@@ -515,7 +515,6 @@ namespace Segra.Backend.Media
                     Directory.CreateDirectory(waveformFolderPath);
                 }
 
-                string tempPcmPath = PathUtils.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pcm");
                 string waveformJsonPathTemp = PathUtils.Combine(waveformFolderPath, $"{id}.peaks.temp.json");
                 string waveformJsonPath = FolderNames.GetWaveformFilePath(type, id);
 
@@ -523,43 +522,16 @@ namespace Segra.Backend.Media
                 // A Full Mix track already contains every source, so only multi-track files
                 // without one need all their tracks decoded and mixed.
                 int sampleRate = 11025;
+                double columnsPerSecond = 50.0;
+                int samplesPerPixel = Math.Max(1, (int)Math.Ceiling(sampleRate / columnsPerSecond));
+
                 var audioTrackNames = await Mp4BoxReader.ReadAudioTrackNamesAsync(videoFilePath);
                 int audioStreamCount = audioTrackNames == null || audioTrackNames[0] == "Full Mix" ? 1 : audioTrackNames.Count;
-                await FFmpegService.ExtractPcmAudio(videoFilePath, tempPcmPath, sampleRate, audioStreamCount);
 
-                if (!File.Exists(tempPcmPath))
-                {
-                    Log.Error("PCM extraction did not produce output file.");
-                    return;
-                }
-
-                // Read PCM and compute min/max pairs as 8-bit integers similar to audiowaveform output
-                long totalSamples = new FileInfo(tempPcmPath).Length / 2; // 16-bit mono
-                if (totalSamples == 0)
-                {
-                    Log.Warning("No audio samples found when generating waveform peaks.");
-                    var emptyJson = new
-                    {
-                        version = 2,
-                        channels = 1,
-                        sample_rate = sampleRate,
-                        samples_per_pixel = 1,
-                        bits = 8,
-                        length = 0,
-                        data = Array.Empty<int>()
-                    };
-                    await File.WriteAllTextAsync(waveformJsonPathTemp, JsonSerializer.Serialize(emptyJson));
-                    File.Move(waveformJsonPathTemp, waveformJsonPath, true);
-                    return;
-                }
-
-                // Aim for ~50 pixel columns per second; each column contributes two values (min,max)
-                double columnsPerSecond = 50.0;
-                int columns = Math.Max(1, (int)Math.Round((totalSamples / (double)sampleRate) * columnsPerSecond));
-                int samplesPerPixel = Math.Max(1, (int)Math.Ceiling(totalSamples / (double)columns));
-
-                var data = new List<int>(columns * 2);
-
+                // Stream PCM directly from FFmpeg and compute min/max pairs as 8-bit integers
+                // similar to audiowaveform output, without writing a temporary PCM file to disk.
+                var data = new List<int>();
+                long samplesRead = 0;
                 short min16 = short.MaxValue;
                 short max16 = short.MinValue;
                 long blockCount = 0;
@@ -586,42 +558,61 @@ namespace Segra.Backend.Media
                     if (++blockCount == samplesPerPixel) FlushBlock();
                 }
 
-                byte[] buffer = ArrayPool<byte>.Shared.Rent(1 << 16);
-                try
+                await FFmpegService.StreamPcmAudio(videoFilePath, async pcmStream =>
                 {
-                    using var pcmStream = new FileStream(tempPcmPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-                    long samplesRead = 0;
-                    bool hasCarry = false;
-                    byte carry = 0;
-                    int read;
-
-                    while (samplesRead < totalSamples && (read = await pcmStream.ReadAsync(buffer)) > 0)
+                    byte[] buffer = ArrayPool<byte>.Shared.Rent(1 << 16);
+                    try
                     {
-                        int offset = 0;
-                        if (hasCarry)
-                        {
-                            Consume((short)(carry | (buffer[0] << 8)));
-                            samplesRead++;
-                            offset = 1;
-                            hasCarry = false;
-                        }
+                        bool hasCarry = false;
+                        byte carry = 0;
+                        int read;
 
-                        int pairs = (read - offset) / 2;
-                        for (int p = 0; p < pairs && samplesRead < totalSamples; p++, samplesRead++)
+                        while ((read = await pcmStream.ReadAsync(buffer)) > 0)
                         {
-                            Consume(BitConverter.ToInt16(buffer, offset + p * 2));
-                        }
+                            int offset = 0;
+                            if (hasCarry)
+                            {
+                                Consume((short)(carry | (buffer[0] << 8)));
+                                samplesRead++;
+                                offset = 1;
+                                hasCarry = false;
+                            }
 
-                        if ((read - offset) % 2 == 1)
-                        {
-                            carry = buffer[read - 1];
-                            hasCarry = true;
+                            int pairs = (read - offset) / 2;
+                            for (int p = 0; p < pairs; p++, samplesRead++)
+                            {
+                                Consume(BitConverter.ToInt16(buffer, offset + p * 2));
+                            }
+
+                            if ((read - offset) % 2 == 1)
+                            {
+                                carry = buffer[read - 1];
+                                hasCarry = true;
+                            }
                         }
                     }
-                }
-                finally
+                    finally
+                    {
+                        ArrayPool<byte>.Shared.Return(buffer);
+                    }
+                }, sampleRate, audioStreamCount);
+
+                if (samplesRead == 0)
                 {
-                    ArrayPool<byte>.Shared.Return(buffer);
+                    Log.Warning("No audio samples found when generating waveform peaks.");
+                    var emptyJson = new
+                    {
+                        version = 2,
+                        channels = 1,
+                        sample_rate = sampleRate,
+                        samples_per_pixel = 1,
+                        bits = 8,
+                        length = 0,
+                        data = Array.Empty<int>()
+                    };
+                    await File.WriteAllTextAsync(waveformJsonPathTemp, JsonSerializer.Serialize(emptyJson));
+                    File.Move(waveformJsonPathTemp, waveformJsonPath, true);
+                    return;
                 }
 
                 if (blockCount > 0) FlushBlock();
@@ -641,8 +632,6 @@ namespace Segra.Backend.Media
                 File.Move(waveformJsonPathTemp, waveformJsonPath, true);
                 Log.Information($"Waveform JSON successfully created at: {waveformJsonPath}");
                 await MessageService.SendFrontendMessage("WaveformCreated", new { id, type = type.ToString() });
-
-                try { File.Delete(tempPcmPath); } catch { /* ignore */ }
             }
             catch (Exception ex)
             {
