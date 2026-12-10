@@ -377,6 +377,13 @@ namespace Segra.Backend.Core
                 hasChanges = true;
             }
 
+            if (settings.ClipStreamCopy != updatedSettings.ClipStreamCopy)
+            {
+                Log.Information($"ClipStreamCopy changed from '{settings.ClipStreamCopy}' to '{updatedSettings.ClipStreamCopy}'");
+                settings.ClipStreamCopy = updatedSettings.ClipStreamCopy;
+                hasChanges = true;
+            }
+
             if (settings.SoundEffectsVolume != updatedSettings.SoundEffectsVolume)
             {
                 Log.Information($"SoundEffectsVolume changed from '{settings.SoundEffectsVolume}' to '{updatedSettings.SoundEffectsVolume}'");

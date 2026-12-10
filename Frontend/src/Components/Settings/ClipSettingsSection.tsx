@@ -108,8 +108,12 @@ export default function ClipSettingsSection({
     <div className="p-4 bg-base-300 rounded-lg shadow-md border border-base-400">
       <h2 className="text-xl font-semibold mb-4">Clip Settings</h2>
 
-      {/* Quality Preset Selector */}
-      <div className="mb-4">
+      <div
+        className={settings.clipStreamCopy ? 'opacity-50 pointer-events-none select-none' : undefined}
+        aria-disabled={settings.clipStreamCopy}
+      >
+        {/* Quality Preset Selector */}
+        <div className="mb-4">
         <div className="grid grid-cols-4 gap-3">
           <div
             className={`bg-base-200 p-3 rounded-lg flex flex-col items-center justify-center transition-all transition-200 border cursor-pointer hover:bg-base-300 ${
@@ -373,6 +377,26 @@ export default function ClipSettingsSection({
       </AnimatePresence>
 
       {settings.clipCodec === 'h265' && <HevcExtensionWarning className="mt-3" />}
+      </div>
+
+      {/* Stream Copy (No Re-encoding) */}
+      <label className="flex items-center gap-3 cursor-pointer p-3 bg-base-200 rounded-lg border border-base-400 mt-4">
+        <input
+          type="checkbox"
+          name="clipStreamCopy"
+          checked={settings.clipStreamCopy}
+          onChange={(e) => updateSettings({ clipStreamCopy: e.target.checked })}
+          className="checkbox checkbox-primary checkbox-sm"
+        />
+        <div>
+          <div className="font-semibold">Lossless Cut (No Re-encoding)</div>
+          <div className="text-sm opacity-70 mt-0.5">
+            Copies the original video stream for instant clips and original quality. Cuts align to
+            the nearest keyframe; falls back to re-encoding for webcam overlays or mixed video
+            formats.
+          </div>
+        </div>
+      </label>
 
       {/* Keep Separate Audio Tracks */}
       {settings.enableSeparateAudioTracks && (
