@@ -847,6 +847,12 @@ namespace Segra.Backend.Games
         }
 #endif
 
+#if WINDOWS
+        private static IntPtr _lastCheckedForegroundHwnd;
+        private static uint _lastCheckedForegroundPid;
+        private static bool _lastCheckedAutoRecord;
+#endif
+
         private static void CheckForGames()
         {
             try
@@ -854,6 +860,10 @@ namespace Segra.Backend.Games
                 // First, check if we're currently recording and if that process is still alive
                 if (AppState.Instance.Recording != null)
                 {
+#if WINDOWS
+                    _lastCheckedForegroundHwnd = IntPtr.Zero;
+                    _lastCheckedForegroundPid = 0;
+#endif
                     int? recordingPid = AppState.Instance.Recording.Pid;
                     bool trackedByInstallPath = false;
 #if !WINDOWS
@@ -882,6 +892,14 @@ namespace Segra.Backend.Games
                     return;
                 }
 
+                bool autoRecord = Settings.Instance.AutoRecordGames;
+                if (foregroundWindow == _lastCheckedForegroundHwnd
+                    && foregroundPid == _lastCheckedForegroundPid
+                    && autoRecord == _lastCheckedAutoRecord)
+                {
+                    return;
+                }
+
                 string foregroundExePath = ResolveProcessPath((int)foregroundPid);
 
                 if (string.IsNullOrEmpty(foregroundExePath))
@@ -889,6 +907,10 @@ namespace Segra.Backend.Games
                     Log.Debug("[ProcessCheck] Could not resolve foreground process path");
                     return;
                 }
+
+                _lastCheckedForegroundHwnd = foregroundWindow;
+                _lastCheckedForegroundPid = foregroundPid;
+                _lastCheckedAutoRecord = autoRecord;
 
                 if (ShouldRecordGame(foregroundExePath))
                 {
