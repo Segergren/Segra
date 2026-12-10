@@ -304,6 +304,25 @@ export type IntelClipPreset = 'fast' | 'medium' | 'slow';
 export type ClipPreset =
   CpuClipPreset | NvidiaClipPreset | Av1NvencPreset | AmdClipPreset | IntelClipPreset;
 
+export type AppTheme =
+  | 'segra'
+  | 'oled'
+  | 'violet'
+  | 'midnight'
+  | 'slate'
+  | 'crimson'
+  | 'emerald';
+
+export const APP_THEMES: { id: AppTheme; label: string; bg: string; primary: string }[] = [
+  { id: 'segra', label: 'Segra', bg: '#132733', primary: '#fecb00' },
+  { id: 'oled', label: 'OLED', bg: '#000000', primary: '#f4f4f5' },
+  { id: 'violet', label: 'Violet', bg: '#050508', primary: '#a238ff' },
+  { id: 'midnight', label: 'Midnight', bg: '#0c0e13', primary: '#3b82f6' },
+  { id: 'slate', label: 'Slate', bg: '#16181d', primary: '#22d3ee' },
+  { id: 'crimson', label: 'Crimson', bg: '#140f12', primary: '#f43f5e' },
+  { id: 'emerald', label: 'Emerald', bg: '#0c1612', primary: '#10b981' },
+];
+
 export type VideoQualityPreset = 'low' | 'standard' | 'high' | 'custom';
 export type ClipQualityPreset = 'low' | 'standard' | 'high' | 'custom';
 
@@ -409,6 +428,7 @@ export interface Settings {
   autoRecordGames: boolean; // When false, don't auto-start recording when a game launches
   gameIntegrations: GameIntegrations;
   soundEffectsVolume: number; // Volume for UI sound effects (0.0 to 1.0)
+  theme: AppTheme;
   showNewBadgeOnVideos: boolean;
   showGameBackground: boolean; // Show game background while recording
   showAudioWaveformInTimeline: boolean; // Show audio waveform in video timeline
@@ -519,6 +539,7 @@ export const initialSettings: Settings = {
   clipKeepSeparateAudioTracks: false,
   copyCompressSizesMb: [20, 50, 100, 500],
   soundEffectsVolume: 1,
+  theme: 'segra',
   showNewBadgeOnVideos: false,
   showGameBackground: true,
   showAudioWaveformInTimeline: true,

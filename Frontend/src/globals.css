@@ -36,6 +36,168 @@
   --noise: 0; /* v4 hade ingen noise */
 }
 
+@plugin "daisyui/theme" {
+  name: 'oled';
+  color-scheme: dark;
+  --color-primary: #f4f4f5;
+  --color-secondary: #0a0a0c;
+  --color-accent: #a1a1aa;
+  --color-neutral: #08080a;
+  --color-base-100: #000000;
+  --color-base-200: #070709;
+  --color-base-300: #000000;
+  --color-base-content: #ffffff;
+  --color-info: #0284c7;
+  --color-success: #36d399;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-primary-content: #000000;
+  --card-p: 1rem;
+  --radius-box: 1rem;
+  --radius-field: 0.5rem;
+  --radius-selector: 0.45rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.3rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: 'violet';
+  color-scheme: dark;
+  --color-primary: #a238ff;
+  --color-secondary: #120f1c;
+  --color-accent: #2d7ff9;
+  --color-neutral: #0d0b14;
+  --color-base-100: #050508;
+  --color-base-200: #0b0a11;
+  --color-base-300: #110f1a;
+  --color-base-content: #f5f3ff;
+  --color-info: #2d7ff9;
+  --color-success: #36d399;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-primary-content: #ffffff;
+  --card-p: 1rem;
+  --radius-box: 1rem;
+  --radius-field: 0.5rem;
+  --radius-selector: 0.45rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.3rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: 'midnight';
+  color-scheme: dark;
+  --color-primary: #3b82f6;
+  --color-secondary: #161922;
+  --color-accent: #60a5fa;
+  --color-neutral: #12151d;
+  --color-base-100: #0c0e13;
+  --color-base-200: #11141c;
+  --color-base-300: #161922;
+  --color-base-content: #f8fafc;
+  --color-info: #0284c7;
+  --color-success: #36d399;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-primary-content: #ffffff;
+  --card-p: 1rem;
+  --radius-box: 1rem;
+  --radius-field: 0.5rem;
+  --radius-selector: 0.45rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.3rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: 'slate';
+  color-scheme: dark;
+  --color-primary: #22d3ee;
+  --color-secondary: #22252b;
+  --color-accent: #22d3ee;
+  --color-neutral: #1d2026;
+  --color-base-100: #16181d;
+  --color-base-200: #1c1f24;
+  --color-base-300: #22252b;
+  --color-base-content: #f4f4f5;
+  --color-info: #0ea5e9;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-primary-content: var(--color-base-100);
+  --card-p: 1rem;
+  --radius-box: 1rem;
+  --radius-field: 0.5rem;
+  --radius-selector: 0.45rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.3rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: 'crimson';
+  color-scheme: dark;
+  --color-primary: #f43f5e;
+  --color-secondary: #23191e;
+  --color-accent: #fb7185;
+  --color-neutral: #1d1519;
+  --color-base-100: #140f12;
+  --color-base-200: #1b1418;
+  --color-base-300: #23191e;
+  --color-base-content: #fdf2f4;
+  --color-info: #0284c7;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-error: #fb7185;
+  --color-primary-content: #ffffff;
+  --card-p: 1rem;
+  --radius-box: 1rem;
+  --radius-field: 0.5rem;
+  --radius-selector: 0.45rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.3rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: 'emerald';
+  color-scheme: dark;
+  --color-primary: #10b981;
+  --color-secondary: #15241e;
+  --color-accent: #34d399;
+  --color-neutral: #12201a;
+  --color-base-100: #0c1612;
+  --color-base-200: #111d18;
+  --color-base-300: #15241e;
+  --color-base-content: #f0fdf7;
+  --color-info: #0ea5e9;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-primary-content: var(--color-base-100);
+  --card-p: 1rem;
+  --radius-box: 1rem;
+  --radius-field: 0.5rem;
+  --radius-selector: 0.45rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.3rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
 /* Custom scrollbars so the arrow buttons can be hidden (daisyUI's scrollbar-color is excluded above, it overrides these) */
 ::-webkit-scrollbar {
   width: 14px;
@@ -132,6 +294,36 @@ input[type='number'] {
   --color-base-400: #49515b;
   --color-custom: #2e3640;
   --color-primary-yellow: #fecb00;
+}
+
+[data-theme='oled'] {
+  --color-base-400: #222228;
+  --color-custom: #111115;
+}
+
+[data-theme='violet'] {
+  --color-base-400: #2e2445;
+  --color-custom: #1a1529;
+}
+
+[data-theme='midnight'] {
+  --color-base-400: #2b3242;
+  --color-custom: #1e2330;
+}
+
+[data-theme='slate'] {
+  --color-base-400: #3a3f4a;
+  --color-custom: #2b2f37;
+}
+
+[data-theme='crimson'] {
+  --color-base-400: #3d2c35;
+  --color-custom: #2c1f26;
+}
+
+[data-theme='emerald'] {
+  --color-base-400: #274036;
+  --color-custom: #1c3028;
 }
 
 :root {

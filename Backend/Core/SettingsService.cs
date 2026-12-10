@@ -393,6 +393,13 @@ namespace Segra.Backend.Core
                 hasChanges = true;
             }
 
+            if (settings.Theme != updatedSettings.Theme && !string.IsNullOrWhiteSpace(updatedSettings.Theme))
+            {
+                Log.Information($"Theme changed from '{settings.Theme}' to '{updatedSettings.Theme}'");
+                settings.Theme = updatedSettings.Theme;
+                hasChanges = true;
+            }
+
             if (settings.ShowGameBackground != updatedSettings.ShowGameBackground)
             {
                 Log.Information($"ShowGameBackground changed from '{settings.ShowGameBackground}' to '{updatedSettings.ShowGameBackground}'");

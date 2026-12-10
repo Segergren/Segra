@@ -8,14 +8,20 @@
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Segra</title>
+    <script>
+      try {
+        var t = localStorage.getItem('segra-theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
     <style>
       /* Critical CSS applied before the bundle loads, so the first paint of the page is
          the app background instead of a white flash. The rest of the theme lives in
-         globals.css (--color-base-300: #171f2a). */
+         globals.css (--color-base-300). */
       html,
       body,
       #root {
-        background-color: #171f2a;
+        background-color: var(--color-base-300, #171f2a);
       }
     </style>
   </head>
