@@ -9,7 +9,7 @@ import {
   RecordingMode,
 } from '../../Models/types';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Gamepad2, X, Plus, VolumeX, Volume2 } from 'lucide-react';
+import { Search, Gamepad2, X, Plus, VolumeX, Volume2, ChevronDown } from 'lucide-react';
 import { useModal } from '../../Context/ModalContext';
 import { clampInt } from '../../Utils/NumberUtils';
 import CustomGameModal from '../CustomGameModal';
@@ -51,6 +51,8 @@ function GameIcon({
         <img
           src={src}
           alt={name}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover"
           onError={() => setErrored(true)}
         />
@@ -142,7 +144,7 @@ function GameCard({
           onSelect();
         }
       }}
-      className={`group relative bg-base-200 px-4 py-3 rounded-lg border cursor-pointer transition-colors ${selected ? 'border-primary' : 'border-base-400 hover:border-base-content/30'}`}
+      className={`group relative bg-base-200 px-4 py-3 rounded-lg border cursor-pointer transition-colors [contain:layout_paint] ${selected ? 'border-primary' : 'border-base-400 hover:border-base-content/30'}`}
     >
       {coverUrl && (
         <div
@@ -164,9 +166,9 @@ function GameCard({
       <div className="relative z-10 flex items-center gap-3 h-14">
         <GameIcon iconId={iconId} customIcon={game.customIcon} name={game.name} size={40} />
         <div className="min-w-0">
-          <div className="font-semibold truncate drop-shadow-md">{game.name}</div>
+          <div className="font-semibold truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">{game.name}</div>
           <div
-            className={`text-xs truncate drop-shadow-md ${summary === DEFAULT_SUMMARY ? 'opacity-80' : 'text-warning'}`}
+            className={`text-xs truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.8)] ${summary === DEFAULT_SUMMARY ? 'opacity-80' : 'text-warning'}`}
           >
             {summary}
           </div>
@@ -258,7 +260,26 @@ export default function GameDetectionSection() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
   const [selectedName, setSelectedName] = useState<string | null>(null);
+  const [gamesExpanded, setGamesExpanded] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('segra-games-expanded') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const searchRef = useRef<HTMLDivElement>(null);
+
+  const toggleGamesExpanded = () => {
+    setGamesExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('segra-games-expanded', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   // Close the search dropdown when clicking outside of it.
   useEffect(() => {
@@ -498,34 +519,53 @@ export default function GameDetectionSection() {
         </div>
       ) : (
         <>
-          {/* Up to 4 per row, based on the section's own width rather than the window */}
-          <div
-            className={`grid grid-cols-[repeat(auto-fill,minmax(max(13rem,calc((100%_-_2.25rem)/4)),1fr))] gap-3 ${selectedGame ? 'mb-4' : ''}`}
+          <button
+            type="button"
+            onClick={toggleGamesExpanded}
+            aria-expanded={gamesExpanded}
+            className="flex items-center justify-between w-full px-3.5 py-2.5 mb-3 rounded-lg bg-base-200 border border-base-400 hover:bg-base-100 transition-colors cursor-pointer"
           >
-            {sortedGames.map((g) => (
-              <GameCard
-                key={g.name}
-                game={g}
-                iconId={resolveIcon(g)}
-                coverUrl={resolveCover(g)}
-                summary={overridesSummary(g, appState.maxDisplayHeight)}
-                selected={selectedGame?.name === g.name}
-                onSelect={() => setSelectedName((prev) => (prev === g.name ? null : g.name))}
-                onRemove={() => removeGame(g.name)}
-              />
-            ))}
-          </div>
-
-          {selectedGame && (
-            <GamePanel
-              key={selectedGame.name}
-              game={selectedGame}
-              iconId={resolveIcon(selectedGame)}
-              settings={settings}
-              codecs={appState.codecs}
-              maxDisplayHeight={appState.maxDisplayHeight}
-              onUpdate={(patch) => updateGame(selectedGame.name, patch)}
+            <span className="font-semibold text-sm">
+              Games <span className="opacity-60 font-normal">({sortedGames.length})</span>
+            </span>
+            <ChevronDown
+              size={18}
+              className={`opacity-70 transition-transform duration-200 ${gamesExpanded ? 'rotate-180' : ''}`}
             />
+          </button>
+
+          {gamesExpanded && (
+            <>
+              {/* Up to 4 per row, based on the section's own width rather than the window */}
+              <div
+                className={`grid grid-cols-[repeat(auto-fill,minmax(max(13rem,calc((100%_-_2.25rem)/4)),1fr))] gap-3 ${selectedGame ? 'mb-4' : ''}`}
+              >
+                {sortedGames.map((g) => (
+                  <GameCard
+                    key={g.name}
+                    game={g}
+                    iconId={resolveIcon(g)}
+                    coverUrl={resolveCover(g)}
+                    summary={overridesSummary(g, appState.maxDisplayHeight)}
+                    selected={selectedGame?.name === g.name}
+                    onSelect={() => setSelectedName((prev) => (prev === g.name ? null : g.name))}
+                    onRemove={() => removeGame(g.name)}
+                  />
+                ))}
+              </div>
+
+              {selectedGame && (
+                <GamePanel
+                  key={selectedGame.name}
+                  game={selectedGame}
+                  iconId={resolveIcon(selectedGame)}
+                  settings={settings}
+                  codecs={appState.codecs}
+                  maxDisplayHeight={appState.maxDisplayHeight}
+                  onUpdate={(patch) => updateGame(selectedGame.name, patch)}
+                />
+              )}
+            </>
           )}
         </>
       )}
