@@ -21,6 +21,8 @@ namespace Segra.Backend.Media
         private static readonly ConcurrentDictionary<string, StreamFormats?> StreamFormatsCache = new();
         // Further back than this, a stream-copied clip would start noticeably early, so it is re-encoded instead
         private const double MaxKeyframeSnapSeconds = 2.0;
+        private const int MaxParallelCopies = 4;
+        private const string FastStartArgs = "-movflags +faststart ";
 
         // copyMatchingVideo is for segments that cover whole videos: when all of them share identical
         // encoder headers, their video is joined as is instead of being re-encoded
@@ -118,45 +120,78 @@ namespace Segra.Backend.Media
                     ? await BuildJoinVideoFilters(sourceVideos)
                     : new Dictionary<string, string?>();
 
-                double processedDuration = 0;
-                int segmentIndex = 0;
-                foreach (var segment in segments)
+                var segmentIndexes = Enumerable.Range(0, segments.Count).Where(i =>
                 {
-                    string inputFilePath = inputFilePaths[segmentIndex];
-                    if (!File.Exists(inputFilePath))
+                    if (File.Exists(inputFilePaths[i])) return true;
+                    Log.Information($"Input video file not found: {inputFilePaths[i]}");
+                    return false;
+                }).ToList();
+                bool concatenates = !createSeparateClips && segmentIndexes.Count > 1;
+                bool[] segmentCopiesVideo = segments.Select((_, i) => copyVideo || (createSeparateClips && streamCopyRequested && webcams[i] == null)).ToArray();
+                string[] tempFileNames = segments.Select(_ => PathUtils.Combine(Path.GetTempPath(), $"clip{Guid.NewGuid()}.mp4")).ToArray();
+                tempClipFiles.AddRange(segmentIndexes.Select(i => tempFileNames[i]));
+
+                double[] segmentProgress = new double[segments.Count];
+                async Task ExtractSegment(int i)
+                {
+                    if (IsClipCancelled(id))
                     {
-                        Log.Information($"Input video file not found: {inputFilePath}");
-                        segmentIndex++;
-                        continue;
+                        throw new OperationCanceledException();
                     }
 
-                    string tempFileName = PathUtils.Combine(Path.GetTempPath(), $"clip{Guid.NewGuid()}.mp4");
+                    var segment = segments[i];
                     double clipDuration = segment.EndTime - segment.StartTime;
-
-                    List<string>? segmentTrackNames = perSegmentTrackNames[segmentIndex];
                     List<string>? targetLayout = Settings.Instance.ClipKeepSeparateAudioTracks ? unionAudioLayout : null;
-                    joinVideoFilters.TryGetValue(inputFilePath, out string? videoFilter);
+                    joinVideoFilters.TryGetValue(inputFilePaths[i], out string? videoFilter);
 
-                    bool segmentCopyVideo = copyVideo || (createSeparateClips && streamCopyRequested && webcams[segmentIndex] == null);
-                    await ExtractClip(id, inputFilePath, tempFileName, segment.StartTime, segment.EndTime, segmentTrackNames, segment.MutedAudioTracks, segment.AudioTrackVolumes, targetLayout, videoFilter, joinsVideos, segmentCopyVideo, webcams[segmentIndex], progress =>
+                    await ExtractClip(id, inputFilePaths[i], tempFileNames[i], segment.StartTime, segment.EndTime, perSegmentTrackNames[i], segment.MutedAudioTracks, segment.AudioTrackVolumes, targetLayout, videoFilter, joinsVideos, segmentCopiesVideo[i], webcams[i], !concatenates, progress =>
                     {
-                        double clampedProgress = Math.Min(progress, 1.0);
-                        double currentProgress = (processedDuration + (clampedProgress * clipDuration)) / totalDuration * 95;
+                        double currentProgress;
+                        lock (segmentProgress)
+                        {
+                            segmentProgress[i] = Math.Min(progress, 1.0) * clipDuration;
+                            currentProgress = segmentProgress.Sum() / totalDuration * 95;
+                        }
                         _ = MessageService.SendFrontendMessage("ClipProgress", new { id, progress = currentProgress, segments });
                     });
 
-                    if (!File.Exists(tempFileName))
+                    if (!File.Exists(tempFileNames[i]))
                     {
-                        Log.Error($"Failed to create temp clip file: {tempFileName}");
+                        Log.Error($"Failed to create temp clip file: {tempFileNames[i]}");
                         throw new Exception($"Failed to extract clip from {segment.FileName}");
                     }
+                }
 
-                    processedDuration += clipDuration;
-                    tempClipFiles.Add(tempFileName);
-                    extractedSegments.Add(segment);
-                    extractedSegmentTrackNames.Add(segmentTrackNames);
-                    extractedSegmentTrackTypes.Add(perSegmentTrackTypes[segmentIndex]);
-                    segmentIndex++;
+                // Copying is mostly ffmpeg reading the source's index, so copies run side by side; encodes would compete for the encoder
+                if (segmentIndexes.All(i => segmentCopiesVideo[i]))
+                {
+                    using var slots = new SemaphoreSlim(MaxParallelCopies);
+                    await Task.WhenAll(segmentIndexes.Select(async i =>
+                    {
+                        await slots.WaitAsync();
+                        try
+                        {
+                            await ExtractSegment(i);
+                        }
+                        finally
+                        {
+                            slots.Release();
+                        }
+                    }));
+                }
+                else
+                {
+                    foreach (int i in segmentIndexes)
+                    {
+                        await ExtractSegment(i);
+                    }
+                }
+
+                foreach (int i in segmentIndexes)
+                {
+                    extractedSegments.Add(segments[i]);
+                    extractedSegmentTrackNames.Add(perSegmentTrackNames[i]);
+                    extractedSegmentTrackTypes.Add(perSegmentTrackTypes[i]);
                 }
 
                 if (!tempClipFiles.Any())
@@ -191,8 +226,9 @@ namespace Segra.Backend.Media
                             ? extractedSegmentTrackTypes[i]
                             : null;
                         string? segmentClipId = await ContentService.CreateMetadataFile(segmentOutputFilePath, Content.ContentType.Clip, segment.Game ?? "Unknown", null, segment.Title, igdbId: segment.IgdbId, audioTrackNames: segmentAudioTrackNames, audioTrackTypes: segmentAudioTrackTypes, gameExePath: GetSourceGameExePath(segment));
-                        await ContentService.CreateThumbnail(segmentOutputFilePath, Content.ContentType.Clip, segmentClipId);
-                        await ContentService.CreateWaveformFile(segmentOutputFilePath, Content.ContentType.Clip, segmentClipId);
+                        await Task.WhenAll(
+                            ContentService.CreateThumbnail(segmentOutputFilePath, Content.ContentType.Clip, segmentClipId),
+                            ContentService.CreateWaveformFile(segmentOutputFilePath, Content.ContentType.Clip, segmentClipId));
                     }
                 }
                 else
@@ -226,23 +262,27 @@ namespace Segra.Backend.Media
                             {
                                 concatMetadataArgs = string.Join(" ", unionAudioLayout.Select((name, i) => $"-metadata:s:a:{i} title=\"{name}\"")) + " ";
                             }
-                            await FFmpegService.RunWithProgress(id,
-                                $"-y -f concat -safe 0 -i \"{concatFilePath}\" {mapAllArg}{codecArg}{concatMetadataArgs}-avoid_negative_ts make_zero -movflags +faststart \"{outputFilePath}\"",
-                                totalDuration,
-                                progress => { },
-                                process =>
-                                {
-                                    lock (ProcessLock)
+                            // Copied segments start on the keyframe before the cut, so each can run up to MaxKeyframeSnapSeconds longer
+                            double maxConcatDuration = totalDuration + tempClipFiles.Count * MaxKeyframeSnapSeconds;
+                            int concatAudioTracks = unionAudioLayout?.Count ?? extractedSegmentTrackNames.Max(names => names?.Count ?? 1);
+                            await RunWithReservedIndex(id, ReservedIndexArgs(maxConcatDuration, concatAudioTracks), indexArgs =>
+                                FFmpegService.RunWithProgress(id,
+                                    $"-y -f concat -safe 0 -i \"{concatFilePath}\" {mapAllArg}{codecArg}{concatMetadataArgs}-avoid_negative_ts make_zero {indexArgs}\"{outputFilePath}\"",
+                                    totalDuration,
+                                    progress => { },
+                                    process =>
                                     {
-                                        if (!ActiveFFmpegProcesses.ContainsKey(id))
+                                        lock (ProcessLock)
                                         {
-                                            ActiveFFmpegProcesses[id] = new List<Process>();
+                                            if (!ActiveFFmpegProcesses.ContainsKey(id))
+                                            {
+                                                ActiveFFmpegProcesses[id] = new List<Process>();
+                                            }
+                                            ActiveFFmpegProcesses[id].Add(process);
+                                            Log.Information($"[Clip {id}] Tracking concatenation FFmpeg process (PID: {process.Id})");
                                         }
-                                        ActiveFFmpegProcesses[id].Add(process);
-                                        Log.Information($"[Clip {id}] Tracking concatenation FFmpeg process (PID: {process.Id})");
                                     }
-                                }
-                            );
+                                ));
                         }
                         finally
                         {
@@ -271,8 +311,9 @@ namespace Segra.Backend.Media
                 if (!createSeparateClips)
                 {
                     string? clipId = await ContentService.CreateMetadataFile(outputFilePath!, Content.ContentType.Clip, firstSegment?.Game!, null, firstSegment?.Title, igdbId: firstSegment?.IgdbId, audioTrackNames: unionAudioLayout, audioTrackTypes: unionAudioTrackTypes, gameExePath: firstSegment != null ? GetSourceGameExePath(firstSegment) : null);
-                    await ContentService.CreateThumbnail(outputFilePath!, Content.ContentType.Clip, clipId);
-                    await ContentService.CreateWaveformFile(outputFilePath!, Content.ContentType.Clip, clipId);
+                    await Task.WhenAll(
+                        ContentService.CreateThumbnail(outputFilePath!, Content.ContentType.Clip, clipId),
+                        ContentService.CreateWaveformFile(outputFilePath!, Content.ContentType.Clip, clipId));
                 }
 
                 _ = MessageService.SendFrontendMessage("ClipProgress", new { id, progress = 99, segments });
@@ -553,7 +594,7 @@ namespace Segra.Backend.Media
 
         private static async Task ExtractClip(int clipId, string inputFilePath, string outputFilePath, double startTime, double endTime,
                             List<string>? audioTrackNames, List<int>? mutedAudioTracks, Dictionary<int, double>? audioTrackVolumes, List<string>? targetAudioLayout,
-                            string? videoFilter, bool normalizeAudio, bool copyVideo, WebcamLayer? webcam, Action<double> progressCallback)
+                            string? videoFilter, bool normalizeAudio, bool copyVideo, WebcamLayer? webcam, bool isFinalOutput, Action<double> progressCallback)
         {
             // A copied video must start on a keyframe, so the audio starts there too
             if (copyVideo && startTime > 0)
@@ -949,14 +990,19 @@ namespace Segra.Backend.Media
                 videoFilterArgs = "";
             }
             string hwDecodeArgs = copyVideo ? "" : await BuildHwDecodeArgs(inputFilePath);
-            string BuildArguments(string decodeArgs) =>
+            // A temp clip that gets joined needs no index at the front, the joined file gets one
+            string initialIndexArgs = isFinalOutput
+                ? ReservedIndexArgs(duration, targetAudioLayout?.Count ?? audioTrackNames?.Count ?? 1)
+                : "";
+            string BuildArguments(string decodeArgs, string indexArgs) =>
                              $"-y {decodeArgs}{hwDeviceArgs}-ss {startTime.ToString(CultureInfo.InvariantCulture)} -t {duration.ToString(CultureInfo.InvariantCulture)} " +
                              $"-i \"{inputFilePath}\" {extraInputArgs}{webcamInputArgs}{filterArgs}{mapArgs}{videoFilterArgs}-c:v {videoCodec} {presetArgs} {qualityArgs} {fpsArg} " +
-                             $"-c:a aac -b:a {settings.ClipAudioQuality} {audioRateArg}{metadataArgs}-map_chapters -1 -t {duration.ToString(CultureInfo.InvariantCulture)} -movflags +faststart \"{outputFilePath}\"";
-            string arguments = BuildArguments(hwDecodeArgs);
+                             $"-c:a aac -b:a {settings.ClipAudioQuality} {audioRateArg}{metadataArgs}-map_chapters -1 -t {duration.ToString(CultureInfo.InvariantCulture)} {indexArgs}\"{outputFilePath}\"";
             Log.Information("Extracting clip");
-            Log.Information($"FFmpeg arguments: {arguments}");
+            Log.Information($"FFmpeg arguments: {BuildArguments(hwDecodeArgs, initialIndexArgs)}");
 
+            // Segments can be extracted side by side, so each removes only its own processes afterwards
+            var ownProcesses = new List<Process>();
             Action<Process> trackProcess = process =>
             {
                 // Track the process so it can be cancelled
@@ -967,20 +1013,24 @@ namespace Segra.Backend.Media
                         ActiveFFmpegProcesses[clipId] = new List<Process>();
                     }
                     ActiveFFmpegProcesses[clipId].Add(process);
+                    ownProcesses.Add(process);
                     Log.Information($"[Clip {clipId}] Tracking FFmpeg process (PID: {process.Id})");
                 }
             };
+
+            Task Run(string decodeArgs) => RunWithReservedIndex(clipId, initialIndexArgs, indexArgs =>
+                FFmpegService.RunWithProgress(clipId, BuildArguments(decodeArgs, indexArgs), duration, progressCallback, trackProcess));
 
             try
             {
                 try
                 {
-                    await FFmpegService.RunWithProgress(clipId, arguments, duration, progressCallback, trackProcess);
+                    await Run(hwDecodeArgs);
                 }
                 catch (FFmpegException) when (hwDecodeArgs.Length > 0 && !IsClipCancelled(clipId))
                 {
                     Log.Warning($"[Clip {clipId}] Hardware-accelerated decode failed, retrying with software decode");
-                    await FFmpegService.RunWithProgress(clipId, BuildArguments(""), duration, progressCallback, trackProcess);
+                    await Run("");
                 }
             }
             finally
@@ -988,9 +1038,37 @@ namespace Segra.Backend.Media
                 // Clean up the process from tracking after completion or error
                 lock (ProcessLock)
                 {
-                    ActiveFFmpegProcesses.Remove(clipId);
+                    if (ActiveFFmpegProcesses.TryGetValue(clipId, out var processes))
+                    {
+                        processes.RemoveAll(ownProcesses.Contains);
+                        if (processes.Count == 0)
+                        {
+                            ActiveFFmpegProcesses.Remove(clipId);
+                        }
+                    }
                     Log.Information($"[Clip {clipId}] Removed from active processes");
                 }
+            }
+        }
+
+        // Room for the index at the front of the file, sized for up to 240 fps video, so the file needs no
+        // faststart pass afterwards and the embedded metadata can be added in place
+        private static string ReservedIndexArgs(double duration, int audioTracks)
+        {
+            long bytes = 64 * 1024 + (long)(duration * (240 * 16 + audioTracks * 50 * 8));
+            return $"-moov_size {bytes} ";
+        }
+
+        private static async Task RunWithReservedIndex(int clipId, string indexArgs, Func<string, Task> run)
+        {
+            try
+            {
+                await run(indexArgs);
+            }
+            catch (FFmpegException ex) when (indexArgs.Contains("-moov_size") && ex.Detail?.Contains("reserved_moov_size") == true && !IsClipCancelled(clipId))
+            {
+                Log.Warning($"[Clip {clipId}] Reserved index space was too small, retrying with faststart");
+                await run(FastStartArgs);
             }
         }
 
