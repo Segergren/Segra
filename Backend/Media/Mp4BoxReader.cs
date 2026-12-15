@@ -516,6 +516,118 @@ namespace Segra.Backend.Media
             }
         }
 
+        /// <summary>
+        /// Presentation times in seconds of the video track's keyframes, in order. Null when the file has
+        /// no complete index, such as a recording that is still in progress.
+        /// </summary>
+        public static async Task<double[]?> ReadKeyframeTimesAsync(string filePath)
+        {
+            try
+            {
+                await using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 65536, useAsync: true);
+                byte[]? moov = await ReadTopLevelBoxPayloadAsync(fs, "moov");
+                return moov == null ? null : ParseKeyframeTimes(moov);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Mp4BoxReader failed to read keyframes for {filePath}: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static double[]? ParseKeyframeTimes(byte[] moov)
+        {
+            uint movieTimescale = 0;
+            foreach (var box in EnumerateBoxes(moov, 0, moov.Length))
+                if (box.Type == "mvhd") movieTimescale = ReadUInt32BE(moov, box.PayloadStart + VersionedOffset(moov, box.PayloadStart));
+
+            // ffmpeg's timeline, which -ss uses, starts where the earliest track starts
+            double fileStart = double.MaxValue;
+            double[]? keys = null;
+            foreach (var trak in EnumerateBoxes(moov, 0, moov.Length))
+            {
+                if (trak.Type != "trak" || FindChild(moov, trak, "mdia") is not { } mdia) continue;
+                (double delay, long mediaTime) = ReadEditList(moov, trak, movieTimescale);
+                fileStart = Math.Min(fileStart, delay);
+
+                if (keys != null || FindChild(moov, mdia, "hdlr") is not { PayloadLength: >= 12 } hdlr ||
+                    Encoding.ASCII.GetString(moov, hdlr.PayloadStart + 8, 4) != "vide")
+                    continue;
+
+                if (FindChild(moov, mdia, "mdhd") is not { } mdhd ||
+                    FindChild(moov, mdia, "minf") is not { } minf ||
+                    FindChild(moov, minf, "stbl") is not { } stbl ||
+                    FindChild(moov, stbl, "stts") is not { } stts ||
+                    FindChild(moov, stbl, "stss") is not { } stss)
+                    return null;
+
+                uint timescale = ReadUInt32BE(moov, mdhd.PayloadStart + VersionedOffset(moov, mdhd.PayloadStart));
+                if (timescale == 0) return null;
+
+                uint keyCount = ReadUInt32BE(moov, stss.PayloadStart + 4);
+                keys = new double[keyCount];
+                var dts = new RunCursor(moov, stts, cumulative: true);
+                RunCursor? cts = FindChild(moov, stbl, "ctts") is { } ctts ? new RunCursor(moov, ctts, cumulative: false) : null;
+                for (int k = 0; k < keyCount; k++)
+                {
+                    long sample = ReadUInt32BE(moov, stss.PayloadStart + 8 + 4 * k) - 1L;
+                    long time = dts.ValueAt(sample) + (cts?.ValueAt(sample) ?? 0) - mediaTime;
+                    keys[k] = delay + (double)time / timescale;
+                }
+            }
+
+            if (keys != null && fileStart is > 0 and < double.MaxValue)
+                for (int k = 0; k < keys.Length; k++) keys[k] -= fileStart;
+            return keys;
+        }
+
+        // Empty edits (media_time -1) delay the track and are counted in the movie timescale;
+        // the first real edit says where in the media the track starts.
+        private static (double Delay, long MediaTime) ReadEditList(byte[] moov, BoxSpan trak, uint movieTimescale)
+        {
+            double delay = 0;
+            if (FindChild(moov, trak, "edts") is not { } edts || FindChild(moov, edts, "elst") is not { } elst)
+                return (0, 0);
+
+            bool v1 = moov[elst.PayloadStart] == 1;
+            uint entries = ReadUInt32BE(moov, elst.PayloadStart + 4);
+            int pos = elst.PayloadStart + 8;
+            for (uint i = 0; i < entries; i++, pos += v1 ? 20 : 12)
+            {
+                ulong segmentDuration = v1 ? ReadUInt64BE(moov, pos) : ReadUInt32BE(moov, pos);
+                long time = v1 ? (long)ReadUInt64BE(moov, pos + 8) : (int)ReadUInt32BE(moov, pos + 4);
+                if (time >= 0) return (delay, time);
+                if (movieTimescale > 0) delay += (double)segmentDuration / movieTimescale;
+            }
+            return (delay, 0);
+        }
+
+        // Walks a run-length (count, value) table forward: stts returns the sum of the durations before the
+        // sample, ctts the sample's offset, read as signed like ffmpeg does.
+        private sealed class RunCursor(byte[] data, BoxSpan box, bool cumulative)
+        {
+            private readonly uint _entries = ReadUInt32BE(data, box.PayloadStart + 4);
+            private uint _entry;
+            private long _runStart;
+            private long _sumAtRunStart;
+
+            public long ValueAt(long sample)
+            {
+                while (_entry < _entries)
+                {
+                    int pos = box.PayloadStart + 8 + 8 * (int)_entry;
+                    uint count = ReadUInt32BE(data, pos);
+                    long value = cumulative ? ReadUInt32BE(data, pos + 4) : (int)ReadUInt32BE(data, pos + 4);
+                    if (sample < _runStart + count)
+                        return cumulative ? _sumAtRunStart + (sample - _runStart) * value : value;
+                    _runStart += count;
+                    _sumAtRunStart += count * value;
+                    _entry++;
+                }
+                return cumulative ? _sumAtRunStart : 0;
+            }
+        }
+
         private readonly record struct BoxSpan(string Type, int PayloadStart, int PayloadLength);
 
         private static ushort ReadUInt16BE(byte[] buf, int offset)

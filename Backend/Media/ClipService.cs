@@ -19,6 +19,8 @@ namespace Segra.Backend.Media
         private static readonly object ProcessLock = new();
         // Reading a long session's index takes a moment, and the frontend asks on every selection change
         private static readonly ConcurrentDictionary<string, StreamFormats?> StreamFormatsCache = new();
+        // Further back than this, a stream-copied clip would start noticeably early, so it is re-encoded instead
+        private const double MaxKeyframeSnapSeconds = 2.0;
 
         // copyMatchingVideo is for segments that cover whole videos: when all of them share identical
         // encoder headers, their video is joined as is instead of being re-encoded
@@ -534,10 +536,29 @@ namespace Segra.Backend.Media
             }
         }
 
+        private static double? FindKeyframeAtOrBefore(double[]? keyframes, double time)
+        {
+            if (keyframes == null) return null;
+            // Tolerates the rounding between the selection and the keyframe timestamps
+            int index = Array.BinarySearch(keyframes, time + 0.0005);
+            if (index < 0) index = ~index - 1;
+            return index >= 0 ? keyframes[index] : null;
+        }
+
         private static async Task ExtractClip(int clipId, string inputFilePath, string outputFilePath, double startTime, double endTime,
                             List<string>? audioTrackNames, List<int>? mutedAudioTracks, Dictionary<int, double>? audioTrackVolumes, List<string>? targetAudioLayout,
                             string? videoFilter, bool normalizeAudio, bool copyVideo, WebcamLayer? webcam, Action<double> progressCallback)
         {
+            // A copied video must start on a keyframe, so the audio starts there too
+            if (copyVideo && startTime > 0)
+            {
+                double? keyframe = FindKeyframeAtOrBefore(await Mp4BoxReader.ReadKeyframeTimesAsync(inputFilePath), startTime);
+                if (keyframe is { } k && startTime - k <= MaxKeyframeSnapSeconds)
+                    startTime = k;
+                else
+                    copyVideo = false;
+            }
+
             double duration = endTime - startTime;
             var settings = Settings.Instance;
 
