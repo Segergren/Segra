@@ -282,6 +282,8 @@ namespace Segra.Backend.App
                     PlatformServices.Startup.SetStartupStatus(true);
                     SettingsService.SelectDefaultDevices();
                     _ = PresetsService.ApplyVideoPreset("high");
+                    // On for new installs only; existing users keep it off until they turn it on
+                    Settings.Instance.ClipStreamCopy = true;
                     _ = PresetsService.ApplyClipPreset("standard");
                 }
 

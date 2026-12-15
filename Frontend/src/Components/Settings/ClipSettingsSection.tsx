@@ -391,12 +391,13 @@ export default function ClipSettingsSection({
           className="checkbox checkbox-primary checkbox-sm"
         />
         <div>
-          <div className="font-semibold">Lossless Cut (No Re-encoding)</div>
+          <div className="font-semibold">Quick Cut</div>
           <div className="text-sm opacity-70 mt-0.5">
-            Copies the original video instead of re-encoding it, so clips save much faster and keep
-            the original quality. Each clip starts at the keyframe before your selection, up to 1
-            second early. Clips with a webcam overlay or joined from videos in different formats are
-            still re-encoded.
+            Saves clips almost instantly. The video stays exactly as it was recorded.
+          </div>
+          <div className="text-sm text-warning mt-0.5">
+            Keep in mind: clips can start slightly earlier than where you cut, and it does not work
+            for clips with a webcam.
           </div>
         </div>
       </label>
