@@ -100,6 +100,11 @@ export default function ClipSettingsSection({
     }
   };
 
+  // Quick Cut keeps the recorded video, so only the audio settings still apply
+  const videoDisabledClass = settings.clipStreamCopy
+    ? 'opacity-50 pointer-events-none select-none'
+    : '';
+
   const handlePresetChange = (preset: ClipQualityPreset) => {
     sendMessageToBackend('ApplyClipPreset', { preset });
   };
@@ -109,7 +114,7 @@ export default function ClipSettingsSection({
       <h2 className="text-xl font-semibold mb-4">Clip Settings</h2>
 
       {/* Quality Preset Selector */}
-      <div className="mb-4">
+      <div className={`mb-4 ${videoDisabledClass}`} aria-disabled={settings.clipStreamCopy}>
         <div className="grid grid-cols-4 gap-3">
           <div
             className={`bg-base-200 p-3 rounded-lg flex flex-col items-center justify-center transition-all transition-200 border cursor-pointer hover:bg-base-300 ${
@@ -174,7 +179,10 @@ export default function ClipSettingsSection({
           >
             <div className="grid grid-cols-2 gap-4">
               {/* Encoder */}
-              <div className="form-control">
+              <div
+                className={`form-control ${videoDisabledClass}`}
+                aria-disabled={settings.clipStreamCopy}
+              >
                 <label className="label">
                   <span className="label-text text-base-content">Encoder</span>
                 </label>
@@ -218,7 +226,10 @@ export default function ClipSettingsSection({
 
               {/* Quality Control - Different for CPU vs GPU */}
               {settings.clipEncoder === 'cpu' ? (
-                <div className="form-control">
+                <div
+                  className={`form-control ${videoDisabledClass}`}
+                  aria-disabled={settings.clipStreamCopy}
+                >
                   <label className="label">
                     <span className="label-text text-base-content">Quality</span>
                     <span className="text-xs opacity-60">CRF</span>
@@ -243,7 +254,10 @@ export default function ClipSettingsSection({
                   />
                 </div>
               ) : (
-                <div className="form-control">
+                <div
+                  className={`form-control ${videoDisabledClass}`}
+                  aria-disabled={settings.clipStreamCopy}
+                >
                   <label className="label">
                     <span className="label-text text-base-content">Quality</span>
                     <span className="text-xs opacity-60">
@@ -270,7 +284,10 @@ export default function ClipSettingsSection({
               )}
 
               {/* Codec */}
-              <div className="form-control">
+              <div
+                className={`form-control ${videoDisabledClass}`}
+                aria-disabled={settings.clipStreamCopy}
+              >
                 <label className="label">
                   <span className="label-text text-base-content">Codec</span>
                 </label>
@@ -312,7 +329,10 @@ export default function ClipSettingsSection({
               </div>
 
               {/* FPS */}
-              <div className="form-control">
+              <div
+                className={`form-control ${videoDisabledClass}`}
+                aria-disabled={settings.clipStreamCopy}
+              >
                 <label className="label">
                   <span className="label-text text-base-content">Frame Rate</span>
                 </label>
@@ -327,6 +347,25 @@ export default function ClipSettingsSection({
                   ]}
                   value={String(settings.clipFps)}
                   onChange={(val) => updateSettings({ clipFps: Number(val) as ClipFPS })}
+                />
+              </div>
+
+              {/* Preset */}
+              <div
+                className={`form-control ${videoDisabledClass}`}
+                aria-disabled={settings.clipStreamCopy}
+              >
+                <label className="label">
+                  <span className="label-text text-base-content">Preset</span>
+                </label>
+                <DropdownSelect
+                  items={getAvailablePresets(
+                    settings.clipEncoder,
+                    settings.clipCodec,
+                    appState.gpuVendor,
+                  )}
+                  value={settings.clipPreset}
+                  onChange={(val) => updateSettings({ clipPreset: val as ClipPreset })}
                 />
               </div>
 
@@ -351,28 +390,35 @@ export default function ClipSettingsSection({
                   }
                 />
               </div>
-
-              {/* Preset */}
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text text-base-content">Preset</span>
-                </label>
-                <DropdownSelect
-                  items={getAvailablePresets(
-                    settings.clipEncoder,
-                    settings.clipCodec,
-                    appState.gpuVendor,
-                  )}
-                  value={settings.clipPreset}
-                  onChange={(val) => updateSettings({ clipPreset: val as ClipPreset })}
-                />
-              </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {settings.clipCodec === 'h265' && <HevcExtensionWarning className="mt-3" />}
+      {settings.clipCodec === 'h265' && (
+        <HevcExtensionWarning className={`mt-3 ${videoDisabledClass}`} />
+      )}
+
+      {/* Stream Copy (No Re-encoding) */}
+      <label className="flex items-center gap-3 cursor-pointer p-3 bg-base-200 rounded-lg border border-base-400 mt-4">
+        <input
+          type="checkbox"
+          name="clipStreamCopy"
+          checked={settings.clipStreamCopy}
+          onChange={(e) => updateSettings({ clipStreamCopy: e.target.checked })}
+          className="checkbox checkbox-primary checkbox-sm"
+        />
+        <div>
+          <div className="font-semibold">Quick Cut</div>
+          <div className="text-sm opacity-70 mt-0.5">
+            Saves clips almost instantly. The video stays exactly as it was recorded.
+          </div>
+          <div className="text-sm text-warning mt-0.5">
+            Keep in mind: clips can start slightly earlier than where you cut, and it does not work
+            for clips with a webcam.
+          </div>
+        </div>
+      </label>
 
       {/* Keep Separate Audio Tracks */}
       {settings.enableSeparateAudioTracks && (

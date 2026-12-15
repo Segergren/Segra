@@ -19,6 +19,8 @@ namespace Segra.Backend.Media
         private static readonly object ProcessLock = new();
         // Reading a long session's index takes a moment, and the frontend asks on every selection change
         private static readonly ConcurrentDictionary<string, StreamFormats?> StreamFormatsCache = new();
+        // Further back than this, a stream-copied clip would start noticeably early, so it is re-encoded instead
+        private const double MaxKeyframeSnapSeconds = 2.0;
 
         // copyMatchingVideo is for segments that cover whole videos: when all of them share identical
         // encoder headers, their video is joined as is instead of being re-encoded
@@ -108,7 +110,10 @@ namespace Segra.Backend.Media
                 List<string> sourceVideos = inputFilePaths.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 bool joinsVideos = !createSeparateClips && sourceVideos.Count > 1;
                 List<WebcamLayer?> webcams = segments.Select(GetVisibleWebcam).ToList();
-                bool copyVideo = copyMatchingVideo && joinsVideos && webcams.All(w => w == null) && await HaveSameStreamFormats(sourceVideos, includeAudio: false);
+                bool streamCopyRequested = Settings.Instance.ClipStreamCopy;
+                bool copyVideo = joinsVideos
+                    ? (copyMatchingVideo || streamCopyRequested) && webcams.All(w => w == null) && await HaveSameStreamFormats(sourceVideos, includeAudio: false)
+                    : streamCopyRequested && !createSeparateClips && webcams.All(w => w == null);
                 Dictionary<string, string?> joinVideoFilters = joinsVideos && !copyVideo
                     ? await BuildJoinVideoFilters(sourceVideos)
                     : new Dictionary<string, string?>();
@@ -132,7 +137,8 @@ namespace Segra.Backend.Media
                     List<string>? targetLayout = Settings.Instance.ClipKeepSeparateAudioTracks ? unionAudioLayout : null;
                     joinVideoFilters.TryGetValue(inputFilePath, out string? videoFilter);
 
-                    await ExtractClip(id, inputFilePath, tempFileName, segment.StartTime, segment.EndTime, segmentTrackNames, segment.MutedAudioTracks, segment.AudioTrackVolumes, targetLayout, videoFilter, joinsVideos, copyVideo, webcams[segmentIndex], progress =>
+                    bool segmentCopyVideo = copyVideo || (createSeparateClips && streamCopyRequested && webcams[segmentIndex] == null);
+                    await ExtractClip(id, inputFilePath, tempFileName, segment.StartTime, segment.EndTime, segmentTrackNames, segment.MutedAudioTracks, segment.AudioTrackVolumes, targetLayout, videoFilter, joinsVideos, segmentCopyVideo, webcams[segmentIndex], progress =>
                     {
                         double clampedProgress = Math.Min(progress, 1.0);
                         double currentProgress = (processedDuration + (clampedProgress * clipDuration)) / totalDuration * 95;
@@ -530,10 +536,35 @@ namespace Segra.Backend.Media
             }
         }
 
+        private static double? FindKeyframeAtOrBefore(double[]? keyframes, double time)
+        {
+            if (keyframes == null) return null;
+
+            // Tolerates the rounding between the selection and the keyframe timestamps
+            double limit = time + 0.0005;
+            double? result = null;
+            foreach (double keyframe in keyframes)
+            {
+                if (keyframe > limit) break;
+                result = keyframe;
+            }
+            return result;
+        }
+
         private static async Task ExtractClip(int clipId, string inputFilePath, string outputFilePath, double startTime, double endTime,
                             List<string>? audioTrackNames, List<int>? mutedAudioTracks, Dictionary<int, double>? audioTrackVolumes, List<string>? targetAudioLayout,
                             string? videoFilter, bool normalizeAudio, bool copyVideo, WebcamLayer? webcam, Action<double> progressCallback)
         {
+            // A copied video must start on a keyframe, so the audio starts there too
+            if (copyVideo && startTime > 0)
+            {
+                double? keyframe = FindKeyframeAtOrBefore(await Mp4BoxReader.ReadKeyframeTimesAsync(inputFilePath), startTime);
+                if (keyframe.HasValue && startTime - keyframe.Value <= MaxKeyframeSnapSeconds)
+                    startTime = keyframe.Value;
+                else
+                    copyVideo = false;
+            }
+
             double duration = endTime - startTime;
             var settings = Settings.Instance;
 
