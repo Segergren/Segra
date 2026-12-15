@@ -539,10 +539,16 @@ namespace Segra.Backend.Media
         private static double? FindKeyframeAtOrBefore(double[]? keyframes, double time)
         {
             if (keyframes == null) return null;
+
             // Tolerates the rounding between the selection and the keyframe timestamps
-            int index = Array.BinarySearch(keyframes, time + 0.0005);
-            if (index < 0) index = ~index - 1;
-            return index >= 0 ? keyframes[index] : null;
+            double limit = time + 0.0005;
+            double? result = null;
+            foreach (double keyframe in keyframes)
+            {
+                if (keyframe > limit) break;
+                result = keyframe;
+            }
+            return result;
         }
 
         private static async Task ExtractClip(int clipId, string inputFilePath, string outputFilePath, double startTime, double endTime,
@@ -553,8 +559,8 @@ namespace Segra.Backend.Media
             if (copyVideo && startTime > 0)
             {
                 double? keyframe = FindKeyframeAtOrBefore(await Mp4BoxReader.ReadKeyframeTimesAsync(inputFilePath), startTime);
-                if (keyframe is { } k && startTime - k <= MaxKeyframeSnapSeconds)
-                    startTime = k;
+                if (keyframe.HasValue && startTime - keyframe.Value <= MaxKeyframeSnapSeconds)
+                    startTime = keyframe.Value;
                 else
                     copyVideo = false;
             }

@@ -546,20 +546,27 @@ namespace Segra.Backend.Media
             double[]? keys = null;
             foreach (var trak in EnumerateBoxes(moov, 0, moov.Length))
             {
-                if (trak.Type != "trak" || FindChild(moov, trak, "mdia") is not { } mdia) continue;
+                if (trak.Type != "trak") continue;
+                BoxSpan? mdiaBox = FindChild(moov, trak, "mdia");
+                if (mdiaBox == null) continue;
+                BoxSpan mdia = mdiaBox.Value;
+
                 (double delay, long mediaTime) = ReadEditList(moov, trak, movieTimescale);
                 fileStart = Math.Min(fileStart, delay);
+                if (keys != null || !IsVideoTrack(moov, mdia)) continue;
 
-                if (keys != null || FindChild(moov, mdia, "hdlr") is not { PayloadLength: >= 12 } hdlr ||
-                    Encoding.ASCII.GetString(moov, hdlr.PayloadStart + 8, 4) != "vide")
-                    continue;
+                BoxSpan? mdhdBox = FindChild(moov, mdia, "mdhd");
+                BoxSpan? minf = FindChild(moov, mdia, "minf");
+                BoxSpan? stblBox = minf == null ? null : FindChild(moov, minf.Value, "stbl");
+                if (mdhdBox == null || stblBox == null) return null;
+                BoxSpan mdhd = mdhdBox.Value;
+                BoxSpan stbl = stblBox.Value;
 
-                if (FindChild(moov, mdia, "mdhd") is not { } mdhd ||
-                    FindChild(moov, mdia, "minf") is not { } minf ||
-                    FindChild(moov, minf, "stbl") is not { } stbl ||
-                    FindChild(moov, stbl, "stts") is not { } stts ||
-                    FindChild(moov, stbl, "stss") is not { } stss)
-                    return null;
+                BoxSpan? sttsBox = FindChild(moov, stbl, "stts");
+                BoxSpan? stssBox = FindChild(moov, stbl, "stss");
+                if (sttsBox == null || stssBox == null) return null;
+                BoxSpan stts = sttsBox.Value;
+                BoxSpan stss = stssBox.Value;
 
                 uint timescale = ReadUInt32BE(moov, mdhd.PayloadStart + VersionedOffset(moov, mdhd.PayloadStart));
                 if (timescale == 0) return null;
@@ -567,7 +574,8 @@ namespace Segra.Backend.Media
                 uint keyCount = ReadUInt32BE(moov, stss.PayloadStart + 4);
                 keys = new double[keyCount];
                 var dts = new RunCursor(moov, stts, cumulative: true);
-                RunCursor? cts = FindChild(moov, stbl, "ctts") is { } ctts ? new RunCursor(moov, ctts, cumulative: false) : null;
+                BoxSpan? ctts = FindChild(moov, stbl, "ctts");
+                RunCursor? cts = ctts == null ? null : new RunCursor(moov, ctts.Value, cumulative: false);
                 for (int k = 0; k < keyCount; k++)
                 {
                     long sample = ReadUInt32BE(moov, stss.PayloadStart + 8 + 4 * k) - 1L;
@@ -576,9 +584,16 @@ namespace Segra.Backend.Media
                 }
             }
 
-            if (keys != null && fileStart is > 0 and < double.MaxValue)
+            if (keys != null && fileStart > 0 && fileStart < double.MaxValue)
                 for (int k = 0; k < keys.Length; k++) keys[k] -= fileStart;
             return keys;
+        }
+
+        private static bool IsVideoTrack(byte[] moov, BoxSpan mdia)
+        {
+            BoxSpan? hdlr = FindChild(moov, mdia, "hdlr");
+            return hdlr != null && hdlr.Value.PayloadLength >= 12 &&
+                   Encoding.ASCII.GetString(moov, hdlr.Value.PayloadStart + 8, 4) == "vide";
         }
 
         // Empty edits (media_time -1) delay the track and are counted in the movie timescale;
@@ -586,8 +601,10 @@ namespace Segra.Backend.Media
         private static (double Delay, long MediaTime) ReadEditList(byte[] moov, BoxSpan trak, uint movieTimescale)
         {
             double delay = 0;
-            if (FindChild(moov, trak, "edts") is not { } edts || FindChild(moov, edts, "elst") is not { } elst)
-                return (0, 0);
+            BoxSpan? edts = FindChild(moov, trak, "edts");
+            BoxSpan? elstBox = edts == null ? null : FindChild(moov, edts.Value, "elst");
+            if (elstBox == null) return (0, 0);
+            BoxSpan elst = elstBox.Value;
 
             bool v1 = moov[elst.PayloadStart] == 1;
             uint entries = ReadUInt32BE(moov, elst.PayloadStart + 4);
