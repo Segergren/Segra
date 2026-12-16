@@ -58,6 +58,16 @@ function App() {
   const appState = useAppState();
   const needsUsername = !settings.airplaneMode && session && profile?.username?.startsWith('user_');
 
+  useEffect(() => {
+    const theme = settings.theme || 'segra';
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('segra-theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [settings.theme]);
+
   // Airplane mode hides all cloud features and must not keep a signed-in session.
   useEffect(() => {
     if (settings.airplaneMode && session) {

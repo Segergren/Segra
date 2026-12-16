@@ -6,7 +6,12 @@ import WumpusOverlay from './WumpusOverlay';
 import CloudBadge from '../CloudBadge';
 import DropdownSelect from '../DropdownSelect';
 import RangeSlider from '../RangeSlider';
-import { CloseButtonAction, Settings as SettingsType, StartupWindowMode } from '../../Models/types';
+import {
+  APP_THEMES,
+  CloseButtonAction,
+  Settings as SettingsType,
+  StartupWindowMode,
+} from '../../Models/types';
 import { useAppState } from '../../Context/AppStateContext';
 
 // Offsets in px from the Discord icon, fanning upward
@@ -256,6 +261,35 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
 
       <div className="p-4 bg-base-300 rounded-lg shadow-md border border-base-400">
         <h2 className="text-xl font-semibold mb-4">Interface</h2>
+        <div className="mb-4">
+          <div className="text-sm font-semibold mb-2">Theme</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {APP_THEMES.map((t) => {
+              const selected = (settings.theme || 'segra') === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => updateSettings({ theme: t.id })}
+                  className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-left transition-colors cursor-pointer bg-base-200 hover:bg-base-100 ${
+                    selected ? 'border-primary' : 'border-base-400'
+                  }`}
+                >
+                  <span
+                    className="w-5 h-5 rounded-full border border-white/15 shrink-0 flex items-center justify-center"
+                    style={{ backgroundColor: t.bg }}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: t.primary }}
+                    />
+                  </span>
+                  <span className="font-medium text-sm truncate">{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           {interfaceToggles.map(({ key, label, description }) => (
             <label
