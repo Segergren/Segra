@@ -1,0 +1,28 @@
+name: PR Build Check
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Frontend build
+        working-directory: Frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Backend build (Windows TFM)
+        run: dotnet build Segra.csproj -c Release -f net10.0-windows10.0.19041.0
+      - name: Format check
+        run: dotnet format --verify-no-changes
