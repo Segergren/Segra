@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowUpDown, Clock, HardDrive, Timer, Gamepad2 } from 'lucide-react';
+import { ArrowUpDown, Clock, HardDrive, Search, Timer, Gamepad2 } from 'lucide-react';
 import GameFilterDropdown from './GameFilterDropdown';
 import GameIcon from './GameIcon';
 
@@ -25,6 +25,8 @@ export interface ContentFiltersProps {
   sectionId: string;
   selectedGame: string;
   sortOption: SortOption;
+  searchText: string;
+  onSearchChange: (text: string) => void;
 }
 
 function GameLabel({ icon, name, count }: { icon: React.ReactNode; name: string; count: number }) {
@@ -47,16 +49,19 @@ export default function ContentFilters({
   sectionId,
   selectedGame,
   sortOption,
+  searchText,
+  onSearchChange,
 }: ContentFiltersProps) {
   // Persist changes to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(`${sectionId}-filters`, JSON.stringify(selectedGame));
       localStorage.setItem(`${sectionId}-sort`, JSON.stringify(sortOption));
+      localStorage.setItem(`${sectionId}-search`, JSON.stringify(searchText));
     } catch {
       /* no-op */
     }
-  }, [selectedGame, sortOption, sectionId]);
+  }, [selectedGame, sortOption, searchText, sectionId]);
 
   const handleSortChange = (option: SortOption) => {
     onSortChange(option);
@@ -115,6 +120,22 @@ export default function ContentFilters({
 
   return (
     <div className="flex items-center gap-2">
+      {/* Search bar */}
+      <div className="relative">
+        <Search
+          size={16}
+          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/60 pointer-events-none"
+        />
+        <input
+          type="text"
+          value={searchText}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search..."
+          disabled={totalCount === 0}
+          aria-label="Search content"
+          className="input input-sm bg-base-300 border border-base-400 h-8 w-44 pl-8 text-sm placeholder:text-base-content/50 focus:border-primary"
+        />
+      </div>
       {/* Sort dropdown */}
       <div className="dropdown dropdown-end">
         <button
