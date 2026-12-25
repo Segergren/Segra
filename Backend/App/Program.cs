@@ -552,6 +552,21 @@ namespace Segra.Backend.App
             }
         }
 
+        // Returns the browser control's current UI scale (percent) so the settings UI can
+        // reflect zoom changes made natively with Ctrl+scroll.
+        public static int GetUiZoom()
+        {
+            try
+            {
+                if (Window == null) return Settings.Instance.UiZoom;
+                return Math.Clamp(Window.Zoom, MinUiZoom, MaxUiZoom);
+            }
+            catch
+            {
+                return Settings.Instance.UiZoom;
+            }
+        }
+
         public const string AwaitPidArg = "--await-pid";
         private const int RestartShutdownWaitMs = 10000;
         private static int _restarting;

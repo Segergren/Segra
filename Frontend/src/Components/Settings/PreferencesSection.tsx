@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { VolumeX, Volume2, SkipBack, SkipForward, Heart } from 'lucide-react';
 import { DiscordIcon } from '../icons/BrandIcons';
@@ -33,7 +33,28 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
   // Counts the times Discord Rich Presence was switched on here, to replay the icon shake and hearts
   const [discordBurst, setDiscordBurst] = useState(0);
   const soundVolume = draggingSoundVolume ?? settings.soundEffectsVolume;
-  const uiZoom = settings.uiZoom ?? 100;
+  // Native Ctrl+scroll zoom bypasses the settings form, so track the browser's live zoom
+  // and poll the backend while this section is open to keep the slider in sync.
+  const [liveZoom, setLiveZoom] = useState(settings.uiZoom ?? 100);
+  const [draggingZoom, setDraggingZoom] = useState<number | null>(null);
+  const uiZoom = draggingZoom ?? liveZoom;
+
+  useEffect(() => {
+    const onMessage = (event: Event) => {
+      const data = (event as CustomEvent).detail;
+      const zoom = data?.method === 'UiZoom' ? data?.content?.zoom : undefined;
+      if (typeof zoom === 'number') {
+        setLiveZoom(Math.min(200, Math.max(50, Math.round(zoom))));
+      }
+    };
+    window.addEventListener('websocket-message', onMessage);
+    sendMessageToBackend('GetUiZoom');
+    const poll = setInterval(() => sendMessageToBackend('GetUiZoom'), 1000);
+    return () => {
+      window.removeEventListener('websocket-message', onMessage);
+      clearInterval(poll);
+    };
+  }, []);
 
   const interfaceToggles: {
     key:
@@ -202,7 +223,18 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
             step="5"
             value={uiZoom}
             onChange={(e) => {
-              const zoom = parseInt(e.target.value, 10);
+              setDraggingZoom(parseInt(e.target.value, 10));
+            }}
+            onMouseDown={(e) => setDraggingZoom(parseInt(e.currentTarget.value, 10))}
+            onMouseUp={(e) => {
+              const zoom = parseInt(e.currentTarget.value, 10);
+              setDraggingZoom(null);
+              updateSettings({ uiZoom: zoom });
+              sendMessageToBackend('SetUiZoom', { zoom });
+            }}
+            onTouchEnd={() => {
+              const zoom = draggingZoom ?? liveZoom;
+              setDraggingZoom(null);
               updateSettings({ uiZoom: zoom });
               sendMessageToBackend('SetUiZoom', { zoom });
             }}

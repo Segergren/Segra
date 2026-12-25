@@ -84,7 +84,8 @@ namespace Segra.Backend.App
                     ? loggedMethodElement.GetString()
                     : null;
                 // Sent on every player open and close
-                if (loggedMethod != "VideoViewState")
+                // GetUiZoom is polled while the preferences are open; logging it would flood the log
+                if (loggedMethod != "VideoViewState" && loggedMethod != "GetUiZoom")
                     Log.Information("Websocket message received: " + GeneralUtils.RedactSensitiveInfo(message));
 
                 if (root.TryGetProperty("Method", out JsonElement methodElement))
@@ -127,6 +128,9 @@ namespace Segra.Backend.App
                                     Log.Error(ex, "Failed to set UI zoom");
                                 }
                             }
+                            break;
+                        case "GetUiZoom":
+                            await SendFrontendMessage("UiZoom", new { zoom = Program.GetUiZoom() });
                             break;
                         case "Login":
                             root.TryGetProperty("Parameters", out JsonElement loginParameterElement);
