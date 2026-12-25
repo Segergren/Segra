@@ -182,6 +182,8 @@ export default function ContentPage({
         });
       } else {
         if (selectedItems.size === 0) {
+          // Remembered so the card can be highlighted when coming back from the video view
+          sessionStorage.setItem(`lastOpened-${sectionId}`, video.id);
           setSelectedVideo(
             video,
             filteredItems.map((item) => item.id),
@@ -371,7 +373,7 @@ export default function ContentPage({
 
     importSnapshotRef.current = null;
 
-    // Pulse the card border twice to draw the eye to it (0.7s delay + 2x0.9s = 2.5s).
+    // Pulse the card border twice to draw the eye to it (2x0.9s).
     setHighlightedContentId(newItem.id);
     if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
     highlightTimeoutRef.current = setTimeout(() => setHighlightedContentId(null), 2600);
@@ -382,6 +384,49 @@ export default function ContentPage({
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   }, [contentItems]);
+
+  // The grid remounts when navigating back from the video view. Highlight the
+  // last opened card and scroll to it if the restored scroll position left it off screen.
+  const lastOpenedRestoredRef = useRef(false);
+
+  // Start the pulse as soon as the section is known, without waiting for the reloaded
+  // content, so the animation begins right when the grid paints. The effect below
+  // re-arms it once the card is actually found (and scrolls to it if off screen).
+  useEffect(() => {
+    const lastId = sessionStorage.getItem(`lastOpened-${sectionId}`);
+    if (!lastId) return;
+
+    setHighlightedContentId(lastId);
+    if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
+    highlightTimeoutRef.current = setTimeout(() => setHighlightedContentId(null), 2600);
+  }, [sectionId]);
+
+  useEffect(() => {
+    if (lastOpenedRestoredRef.current || contentItems.length === 0) return;
+    lastOpenedRestoredRef.current = true;
+
+    const lastId = sessionStorage.getItem(`lastOpened-${sectionId}`);
+    if (!lastId) return;
+    const item = contentItems.find((i) => i.id === lastId);
+    if (!item) return; // Deleted since it was last opened
+
+    // Same pulse as a freshly imported card to draw the eye to it.
+    setHighlightedContentId(lastId);
+    if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
+    highlightTimeoutRef.current = setTimeout(() => setHighlightedContentId(null), 2600);
+
+    requestAnimationFrame(() => {
+      const el = containerRef.current?.querySelector(
+        `[data-content-id="${escapeAttrValue(lastId)}"]`,
+      );
+      if (!el || !containerRef.current) return;
+      // Only scroll when the restored position doesn't already show the card
+      const cardRect = el.getBoundingClientRect();
+      const viewRect = containerRef.current.getBoundingClientRect();
+      const offScreen = cardRect.top < viewRect.top || cardRect.bottom > viewRect.bottom;
+      if (offScreen) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [contentItems, sectionId]);
 
   useEffect(() => {
     return () => {
