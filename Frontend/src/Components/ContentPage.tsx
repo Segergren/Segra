@@ -373,7 +373,7 @@ export default function ContentPage({
 
     importSnapshotRef.current = null;
 
-    // Pulse the card border twice to draw the eye to it (0.7s delay + 2x0.9s = 2.5s).
+    // Pulse the card border twice to draw the eye to it (2x0.9s).
     setHighlightedContentId(newItem.id);
     if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
     highlightTimeoutRef.current = setTimeout(() => setHighlightedContentId(null), 2600);
@@ -388,6 +388,19 @@ export default function ContentPage({
   // The grid remounts when navigating back from the video view. Highlight the
   // last opened card and scroll to it if the restored scroll position left it off screen.
   const lastOpenedRestoredRef = useRef(false);
+
+  // Start the pulse as soon as the section is known, without waiting for the reloaded
+  // content, so the animation begins right when the grid paints. The effect below
+  // re-arms it once the card is actually found (and scrolls to it if off screen).
+  useEffect(() => {
+    const lastId = sessionStorage.getItem(`lastOpened-${sectionId}`);
+    if (!lastId) return;
+
+    setHighlightedContentId(lastId);
+    if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
+    highlightTimeoutRef.current = setTimeout(() => setHighlightedContentId(null), 2600);
+  }, [sectionId]);
+
   useEffect(() => {
     if (lastOpenedRestoredRef.current || contentItems.length === 0) return;
     lastOpenedRestoredRef.current = true;

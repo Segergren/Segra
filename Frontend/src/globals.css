@@ -202,7 +202,7 @@ input[type='number'] {
     box-shadow: inset 0 0 0 0 transparent;
   }
   50% {
-    box-shadow: inset 0 0 0 2px var(--color-primary);
+    box-shadow: inset 0 0 0 3px var(--color-primary);
   }
 }
 
@@ -217,7 +217,7 @@ input[type='number'] {
   z-index: 10;
   border-radius: inherit;
   pointer-events: none;
-  animation: import-pulse 0.9s ease-in-out 0.7s 2;
+  animation: import-pulse 0.9s ease-in-out 0s 2;
 }
 
 /* Flash a button's border and text yellow twice (Add Segment hint) */
