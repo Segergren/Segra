@@ -279,7 +279,6 @@ namespace Segra.Backend.App
                     // Default device selection needs the enumerated devices
                     stateInit.Wait();
                     _ = SettingsService.LoadContentFromFolderIntoState(true);
-                    PlatformServices.Startup.SetStartupStatus(true);
                     SettingsService.SelectDefaultDevices();
                     _ = PresetsService.ApplyVideoPreset("high");
                     // On for new installs only; existing users keep it off until they turn it on
