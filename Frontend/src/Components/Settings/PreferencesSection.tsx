@@ -49,7 +49,7 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
     };
     window.addEventListener('websocket-message', onMessage);
     sendMessageToBackend('GetUiZoom');
-    const poll = setInterval(() => sendMessageToBackend('GetUiZoom'), 1000);
+    const poll = setInterval(() => sendMessageToBackend('GetUiZoom'), 500);
     return () => {
       window.removeEventListener('websocket-message', onMessage);
       clearInterval(poll);
@@ -229,12 +229,14 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
             onMouseUp={(e) => {
               const zoom = parseInt(e.currentTarget.value, 10);
               setDraggingZoom(null);
+              setLiveZoom(zoom);
               updateSettings({ uiZoom: zoom });
               sendMessageToBackend('SetUiZoom', { zoom });
             }}
             onTouchEnd={() => {
               const zoom = draggingZoom ?? liveZoom;
               setDraggingZoom(null);
+              setLiveZoom(zoom);
               updateSettings({ uiZoom: zoom });
               sendMessageToBackend('SetUiZoom', { zoom });
             }}
