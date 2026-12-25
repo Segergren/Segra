@@ -391,6 +391,7 @@ export interface Settings {
   replayBufferMaxSize: number; // in MB
   alwaysOnReplayBuffer: boolean; // Keep a display replay buffer running while nothing records
   clearReplayBufferAfterSave: boolean; // Restart the buffer after a save so saves never overlap
+  replayClipAfterSeconds: number; // Keep recording this many seconds after the replay hotkey before saving
   highlightPaddingBefore: number; // Seconds before a highlight moment
   highlightPaddingAfter: number; // Seconds after a highlight moment
   clipClearSegmentsAfterCreatingClip: boolean;
@@ -506,6 +507,7 @@ export const initialSettings: Settings = {
   replayBufferMaxSize: 1000,
   alwaysOnReplayBuffer: false,
   clearReplayBufferAfterSave: true,
+  replayClipAfterSeconds: 0,
   highlightPaddingBefore: 4,
   highlightPaddingAfter: 4,
   clipClearSegmentsAfterCreatingClip: false,

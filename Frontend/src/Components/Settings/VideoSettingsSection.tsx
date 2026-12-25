@@ -38,6 +38,9 @@ export default function VideoSettingsSection({
   const [localReplayBufferMaxSize, setLocalReplayBufferMaxSize] = useState<string>(
     String(settings.replayBufferMaxSize),
   );
+  const [localReplayClipAfter, setLocalReplayClipAfter] = useState<string>(
+    String(settings.replayClipAfterSeconds),
+  );
   const [localCrfValue, setLocalCrfValue] = useState<string>(String(settings.crfValue));
   const [localCqLevel, setLocalCqLevel] = useState<string>(String(settings.cqLevel));
 
@@ -48,6 +51,10 @@ export default function VideoSettingsSection({
   useEffect(() => {
     setLocalReplayBufferMaxSize(String(settings.replayBufferMaxSize));
   }, [settings.replayBufferMaxSize]);
+
+  useEffect(() => {
+    setLocalReplayClipAfter(String(settings.replayClipAfterSeconds));
+  }, [settings.replayClipAfterSeconds]);
 
   useEffect(() => {
     setLocalCrfValue(String(settings.crfValue));
@@ -264,6 +271,36 @@ export default function VideoSettingsSection({
                   />
                   <span className="absolute inset-y-0 right-3 flex items-center text-sm opacity-60 pointer-events-none">
                     MB
+                  </span>
+                </div>
+              </div>
+
+              {/* Clip After Hotkey */}
+              <div className="form-control w-full">
+                <label
+                  htmlFor="replayClipAfterSeconds"
+                  className="label text-base-content px-0 !block"
+                >
+                  <span className="label-text">Clip After Hotkey</span>
+                </label>
+                <div className="relative w-full">
+                  <input
+                    id="replayClipAfterSeconds"
+                    type="number"
+                    name="replayClipAfterSeconds"
+                    value={localReplayClipAfter}
+                    onChange={(e) => setLocalReplayClipAfter(e.target.value)}
+                    onBlur={() => {
+                      const val = clampInt(localReplayClipAfter, 0, 60, 0);
+                      setLocalReplayClipAfter(String(val));
+                      updateSettings({ replayClipAfterSeconds: val });
+                    }}
+                    min="0"
+                    max="60"
+                    className="input input-bordered bg-base-200 disabled:bg-base-200 disabled:input-bordered disabled:opacity-80 w-full pr-12 outline-none focus:border-base-400"
+                  />
+                  <span className="absolute inset-y-0 right-3 flex items-center text-sm opacity-60 pointer-events-none">
+                    sec
                   </span>
                 </div>
               </div>
