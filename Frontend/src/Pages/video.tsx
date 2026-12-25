@@ -1585,30 +1585,45 @@ export default function VideoComponent({ video }: { video: Content }) {
     if (video.id.startsWith('live-') && waveformVersion === 0) return;
 
     let cancelled = false;
+    let retryTimer = 0;
     const peaksUrl = getWaveformPath();
-    fetch(peaksUrl)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((peaksData) => {
-        if (cancelled || !peaksData) return;
-        const data: number[] = Array.isArray(peaksData?.data) ? peaksData.data : [];
-        peaksRef.current = data;
-        let maxAbs = 0;
-        for (let i = 0; i < data.length; i++) {
-          const v = data[i] < 0 ? -data[i] : data[i];
-          if (v > maxAbs) maxAbs = v;
-        }
-        peaksMaxRef.current = maxAbs > 0 ? maxAbs : 128;
-        const canvas = waveformCanvasRef.current;
-        if (canvas) {
-          requestAnimationFrame(renderWaveformBuffer);
-        }
-      })
-      .catch((error: Error) => {
-        console.error('Error loading audio peaks:', error);
-      });
+    const loadPeaks = (attempt: number) => {
+      fetch(peaksUrl)
+        .then((response) => {
+          if (!response.ok) throw new Error(`Waveform request failed: ${response.status}`);
+          return response.json();
+        })
+        .then((peaksData) => {
+          if (cancelled || !peaksData) return;
+          const data: number[] = Array.isArray(peaksData?.data) ? peaksData.data : [];
+          peaksRef.current = data;
+          let maxAbs = 0;
+          for (let i = 0; i < data.length; i++) {
+            const v = data[i] < 0 ? -data[i] : data[i];
+            if (v > maxAbs) maxAbs = v;
+          }
+          peaksMaxRef.current = maxAbs > 0 ? maxAbs : 128;
+          const canvas = waveformCanvasRef.current;
+          if (canvas) {
+            requestAnimationFrame(renderWaveformBuffer);
+          }
+        })
+        .catch((error: Error) => {
+          if (cancelled) return;
+          if (attempt < 2) {
+            // The peaks file may not be written yet or the request may have failed
+            // transiently; retry with backoff before giving up.
+            retryTimer = window.setTimeout(() => loadPeaks(attempt + 1), 1000 * (attempt + 1));
+          } else {
+            console.error('Error loading audio peaks:', error);
+          }
+        });
+    };
+    loadPeaks(0);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(retryTimer);
       peaksRef.current = null;
     };
   }, [settings.showAudioWaveformInTimeline, renderWaveformBuffer, waveformVersion, video.id]);
