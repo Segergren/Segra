@@ -89,6 +89,22 @@ export default function ContentPage({
     }
   });
 
+  const [searchText, setSearchText] = useState<string>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(`${sectionId}-search`) ?? 'null');
+      return typeof saved === 'string' ? saved : '';
+    } catch {
+      return '';
+    }
+  });
+
+  // Debounce so filtering runs after typing pauses, not on every keystroke
+  const [debouncedSearch, setDebouncedSearch] = useState(searchText);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchText), 200);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+
   const gameOptions = useMemo(() => {
     const iconFor = (item: Content) =>
       gameIconSource(item.game, item.igdbId, state.gameList, gameSettings, airplaneMode);
@@ -128,6 +144,14 @@ export default function ContentPage({
       );
     }
 
+    const query = debouncedSearch.trim().toLowerCase();
+    if (query) {
+      filtered = filtered.filter(
+        (item) =>
+          item.title?.toLowerCase().includes(query) || item.fileName?.toLowerCase().includes(query),
+      );
+    }
+
     const byOption = (a: (typeof filtered)[number], b: (typeof filtered)[number]) => {
       switch (sortOption) {
         case 'newest':
@@ -156,10 +180,15 @@ export default function ContentPage({
     filtered.sort((a, b) => byOption(a, b) || Number(b.compressed) - Number(a.compressed));
 
     return filtered;
-  }, [contentItems, selectedGame, sortOption]);
+  }, [contentItems, selectedGame, sortOption, debouncedSearch]);
 
   const handleGameFilterChange = (game: string) => {
     setSelectedGame(game);
+    setSelectedItems(new Set());
+  };
+
+  const handleSearchChange = (text: string) => {
+    setSearchText(text);
     setSelectedItems(new Set());
   };
 
@@ -602,6 +631,8 @@ export default function ContentPage({
             sectionId={sectionId}
             selectedGame={selectedGame}
             sortOption={sortOption}
+            searchText={searchText}
+            onSearchChange={handleSearchChange}
           />
         </div>
       </div>
