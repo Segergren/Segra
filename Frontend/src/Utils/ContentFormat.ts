@@ -30,7 +30,7 @@ const dayMonthYearFormat = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 });
 
-// "Yesterday, 22:55", "Sat, 21:04" or "14 Nov"
+// "Yesterday, 22:55", "Sat, 21:04" or "14 Nov, 22:14"
 export function formatCreatedAt(createdAt: string, now = new Date()): string {
   const date = new Date(createdAt);
   if (isNaN(date.getTime())) return '';
@@ -40,8 +40,8 @@ export function formatCreatedAt(createdAt: string, now = new Date()): string {
   if (days === 1) return `Yesterday, ${time}`;
   if (days < 7) return `${shortWeekdayFormat.format(date)}, ${time}`;
   return date.getFullYear() === now.getFullYear()
-    ? dayMonthFormat.format(date)
-    : dayMonthYearFormat.format(date);
+    ? `${dayMonthFormat.format(date)}, ${time}`
+    : `${dayMonthYearFormat.format(date)}, ${time}`;
 }
 
 const sizeFormat = new Intl.NumberFormat(undefined, {
