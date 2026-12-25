@@ -79,6 +79,8 @@ namespace Segra.Backend.Core.Models
         private bool _airplaneMode = false;
         private RecordingMode _recordingMode = RecordingMode.Hybrid;
         private int _replayBufferDuration = 30;
+
+        private int _replayClipAfterSeconds = 0;
         private int _replayBufferMaxSize = 1000;
         private bool _alwaysOnReplayBuffer = false;
         private bool _clearReplayBufferAfterSave = true;
@@ -667,6 +669,21 @@ namespace Segra.Backend.Core.Models
         {
             get => _clearReplayBufferAfterSave;
             set => _clearReplayBufferAfterSave = value;
+        }
+
+        // Seconds to keep recording after the replay hotkey before saving, so the clip also
+        // contains what happened right after the moment. 0 saves immediately.
+        [JsonPropertyName("replayClipAfterSeconds")]
+        public int ReplayClipAfterSeconds
+        {
+            get => _replayClipAfterSeconds;
+            set
+            {
+                if (_replayClipAfterSeconds != value)
+                {
+                    _replayClipAfterSeconds = value;
+                }
+            }
         }
 
         // Legacy global flags, read only by the "per_device_input_options" migration, which copies them

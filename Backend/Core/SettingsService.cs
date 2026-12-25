@@ -755,6 +755,13 @@ namespace Segra.Backend.Core
                 hasChanges = true;
             }
 
+            if (settings.ReplayClipAfterSeconds != updatedSettings.ReplayClipAfterSeconds)
+            {
+                Log.Information($"ReplayClipAfterSeconds changed from '{settings.ReplayClipAfterSeconds}' to '{updatedSettings.ReplayClipAfterSeconds}'");
+                settings.ReplayClipAfterSeconds = updatedSettings.ReplayClipAfterSeconds;
+                hasChanges = true;
+            }
+
             if (settings.Resolution != updatedSettings.Resolution)
             {
                 Log.Information($"Resolution changed from '{settings.Resolution}' to '{updatedSettings.Resolution}'");

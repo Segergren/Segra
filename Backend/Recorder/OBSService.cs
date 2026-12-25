@@ -186,6 +186,9 @@ namespace Segra.Backend.Recorder
         private static ReplaySaveRequest? _activeReplaySave;
         private static readonly object _replaySaveLock = new();
         private static readonly SemaphoreSlim _replaySaveSemaphore = new(1, 1);
+        // The pending delayed save from ReplayClipAfterSeconds; a new hotkey press cancels it so
+        // one press makes one clip that ends at the latest press. Guarded by _replaySaveLock.
+        private static CancellationTokenSource? _delayedReplaySaveCts;
 
         // True when a save timed out with its OBS-side mux state unknown. Until the old mux
         // resolves (late 'saved' signal, failure line, or output teardown), arming a new
@@ -242,8 +245,40 @@ namespace Segra.Backend.Recorder
         public static void SaveReplayWithFeedback()
         {
             _ = SendFrontendMessage("ReplayBufferSaveStarted", new { });
-            _ = Task.Run(SaveReplayBuffer);
             _ = Task.Run(() => PlatformServices.Sound.Play(Properties.Resources.bookmark, Settings.Instance.SoundEffectsVolume));
+
+            int afterSeconds = Settings.Instance.ReplayClipAfterSeconds;
+            if (afterSeconds > 0)
+            {
+                // Keep the delay inside the buffer so the moment that triggered the save is not
+                // pushed out before it is written.
+                int delaySeconds = Math.Min(afterSeconds, Math.Max(Settings.Instance.ReplayBufferDuration - 2, 0));
+                if (delaySeconds > 0)
+                {
+                    lock (_replaySaveLock)
+                    {
+                        _delayedReplaySaveCts?.Cancel();
+                        _delayedReplaySaveCts?.Dispose();
+                        _delayedReplaySaveCts = new CancellationTokenSource();
+                    }
+                    var token = _delayedReplaySaveCts.Token;
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await Task.Delay(delaySeconds * 1000, token);
+                            await SaveReplayBuffer();
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            // Superseded by a newer hotkey press
+                        }
+                    });
+                    return;
+                }
+            }
+
+            _ = Task.Run(SaveReplayBuffer);
         }
 
         public static async Task<bool> SaveReplayBuffer()
