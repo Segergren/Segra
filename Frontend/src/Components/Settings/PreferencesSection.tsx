@@ -8,6 +8,7 @@ import DropdownSelect from '../DropdownSelect';
 import RangeSlider from '../RangeSlider';
 import { CloseButtonAction, Settings as SettingsType, StartupWindowMode } from '../../Models/types';
 import { useAppState } from '../../Context/AppStateContext';
+import { sendMessageToBackend } from '../../Utils/MessageUtils';
 
 // Offsets in px from the Discord icon, fanning upward
 const DISCORD_HEARTS = [
@@ -32,6 +33,7 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
   // Counts the times Discord Rich Presence was switched on here, to replay the icon shake and hearts
   const [discordBurst, setDiscordBurst] = useState(0);
   const soundVolume = draggingSoundVolume ?? settings.soundEffectsVolume;
+  const uiZoom = settings.uiZoom ?? 100;
 
   const interfaceToggles: {
     key:
@@ -187,6 +189,25 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
             className="w-48"
           />
           <Volume2 className="w-4 h-4 opacity-70 shrink-0" />
+        </div>
+
+        <label className="label mt-4">
+          <span className="label-text text-base-content">UI Scale ({uiZoom}%)</span>
+        </label>
+        <div className="flex items-center gap-3">
+          <RangeSlider
+            name="uiZoom"
+            min="50"
+            max="200"
+            step="5"
+            value={uiZoom}
+            onChange={(e) => {
+              const zoom = parseInt(e.target.value, 10);
+              updateSettings({ uiZoom: zoom });
+              sendMessageToBackend('SetUiZoom', { zoom });
+            }}
+            className="w-48"
+          />
         </div>
 
         <label className="flex items-center gap-3 cursor-pointer p-3 mt-4 bg-base-200 rounded-lg border border-base-400">

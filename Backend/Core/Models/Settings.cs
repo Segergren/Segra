@@ -44,6 +44,7 @@ namespace Segra.Backend.Core.Models
         private string _cacheFolder = Shared.PathUtils.Normalize(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Segra"));
         private string _resolution = "1440p";
         private int _frameRate = 60;
+        private int _uiZoom = 100;
         private bool _stretch4By3 = true;
         private bool _enableHdr = true;
         private GpuPriority _gpuPriority = GpuPriority.Realtime;
@@ -237,6 +238,18 @@ namespace Segra.Backend.Core.Models
             set
             {
                 _frameRate = value;
+            }
+        }
+
+        // UI scale in percent (50-200). Applied to the native browser control on startup
+        // and whenever the frontend changes it; native Ctrl+scroll zoom is persisted on exit.
+        [JsonPropertyName("uiZoom")]
+        public int UiZoom
+        {
+            get => _uiZoom;
+            set
+            {
+                _uiZoom = value;
             }
         }
 

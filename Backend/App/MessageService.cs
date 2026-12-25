@@ -114,6 +114,20 @@ namespace Segra.Backend.App
                                 }
                             }
                             break;
+                        case "SetUiZoom":
+                            if (root.TryGetProperty("Parameters", out var zoomParams) &&
+                                zoomParams.TryGetProperty("zoom", out var zoomEl))
+                            {
+                                try
+                                {
+                                    Program.SetUiZoom(zoomEl.GetInt32());
+                                }
+                                catch (Exception ex)
+                                {
+                                    Log.Error(ex, "Failed to set UI zoom");
+                                }
+                            }
+                            break;
                         case "Login":
                             root.TryGetProperty("Parameters", out JsonElement loginParameterElement);
                             string accessToken = loginParameterElement.GetProperty("accessToken").GetString()!;

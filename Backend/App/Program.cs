@@ -507,6 +507,51 @@ namespace Segra.Backend.App
             }
         }
 
+        public const int MinUiZoom = 50;
+        public const int MaxUiZoom = 200;
+
+        // Applies a UI scale (in percent) to the native browser control and persists it.
+        public static void SetUiZoom(int zoom)
+        {
+            try
+            {
+                if (Window == null) return;
+
+                int clamped = Math.Clamp(zoom, MinUiZoom, MaxUiZoom);
+                Window.SetZoom(clamped);
+
+                if (Settings.Instance.UiZoom != clamped)
+                {
+                    Settings.Instance.UiZoom = clamped;
+                    SettingsService.SaveSettings(force: true, suppressLog: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Error setting UI zoom");
+            }
+        }
+
+        // Persists the browser's current zoom so native Ctrl+scroll zoom survives restarts.
+        private static void SaveUiZoom()
+        {
+            try
+            {
+                if (Window == null) return;
+
+                int zoom = Math.Clamp(Window.Zoom, MinUiZoom, MaxUiZoom);
+                if (Settings.Instance.UiZoom != zoom)
+                {
+                    Settings.Instance.UiZoom = zoom;
+                    SettingsService.SaveSettings(force: true, suppressLog: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Could not persist UI zoom");
+            }
+        }
+
         public const string AwaitPidArg = "--await-pid";
         private const int RestartShutdownWaitMs = 10000;
         private static int _restarting;
@@ -641,6 +686,7 @@ namespace Segra.Backend.App
         private static void ReleaseWindow()
         {
             SaveWindowState();
+            SaveUiZoom();
             _isFullscreen = false;
             Window = null;
         }
@@ -890,6 +936,9 @@ namespace Segra.Backend.App
                 .Load(appUrl!);
 
             Window.SetTitle("Segra");
+
+            // Restore the persisted UI scale so Ctrl+scroll zoom and the Appearance slider survive restarts.
+            Window.SetZoom(Settings.Instance.UiZoom);
 
             // Track the last normal (not maximized/minimized) bounds so SaveWindowState can persist
             // a sensible restore size even when the window is closed while maximized. The move/size
