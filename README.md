@@ -1,7 +1,6 @@
 <img height="100" src="https://cdn.segra.tv/icon.png"/>
 
 [![GitHub stars](https://img.shields.io/github/stars/Segergren/Segra)](https://github.com/Segergren/Segra/stargazers)
-[![License: GPLv2](https://img.shields.io/badge/license-GPLv2-blue)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/Segergren/Segra/total)](https://github.com/Segergren/Segra/releases)
 
 **Segra** is an open-source game recorder built on Open Broadcaster Software (OBS). It records your games in the background, lets you clip the good parts with a hotkey, and uploads them to [Segra.tv](https://segra.tv).
@@ -76,10 +75,7 @@ Help improve Segra by:
 
 Questions or ideas? Join our Discord: https://discord.gg/6JbPTS9weF
 
----
-
-## Support  
-If Segra is useful to you, you can support its development on [GitHub Sponsors](https://github.com/sponsors/Segergren).
+Segra is free — if you find it useful, you can support its development on [GitHub Sponsors](https://github.com/sponsors/Segergren).
 
 ---
 
