@@ -182,6 +182,8 @@ export default function ContentPage({
         });
       } else {
         if (selectedItems.size === 0) {
+          // Remembered so the card can be highlighted when coming back from the video view
+          sessionStorage.setItem(`lastOpened-${sectionId}`, video.id);
           setSelectedVideo(
             video,
             filteredItems.map((item) => item.id),
@@ -382,6 +384,36 @@ export default function ContentPage({
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   }, [contentItems]);
+
+  // The grid remounts when navigating back from the video view. Highlight the
+  // last opened card and scroll to it if the restored scroll position left it off screen.
+  const lastOpenedRestoredRef = useRef(false);
+  useEffect(() => {
+    if (lastOpenedRestoredRef.current || contentItems.length === 0) return;
+    lastOpenedRestoredRef.current = true;
+
+    const lastId = sessionStorage.getItem(`lastOpened-${sectionId}`);
+    if (!lastId) return;
+    const item = contentItems.find((i) => i.id === lastId);
+    if (!item) return; // Deleted since it was last opened
+
+    // Same pulse as a freshly imported card to draw the eye to it.
+    setHighlightedContentId(lastId);
+    if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
+    highlightTimeoutRef.current = setTimeout(() => setHighlightedContentId(null), 2600);
+
+    requestAnimationFrame(() => {
+      const el = containerRef.current?.querySelector(
+        `[data-content-id="${escapeAttrValue(lastId)}"]`,
+      );
+      if (!el || !containerRef.current) return;
+      // Only scroll when the restored position doesn't already show the card
+      const cardRect = el.getBoundingClientRect();
+      const viewRect = containerRef.current.getBoundingClientRect();
+      const offScreen = cardRect.top < viewRect.top || cardRect.bottom > viewRect.bottom;
+      if (offScreen) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [contentItems, sectionId]);
 
   useEffect(() => {
     return () => {
