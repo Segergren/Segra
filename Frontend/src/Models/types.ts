@@ -352,6 +352,7 @@ export interface RunningApp {
 export interface Settings {
   resolution: '720p' | '1080p' | '1440p' | '4K';
   frameRate: number;
+  uiZoom: number; // UI scale in percent (50-200), applied by the backend on startup
   stretch4By3: boolean;
   enableHdr: boolean; // When false, recordings are always SDR even on an HDR display
   gpuPriority: GpuPriority;
@@ -521,6 +522,7 @@ export const initialSettings: Settings = {
   clipStreamCopy: false,
   copyCompressSizesMb: [20, 50, 100, 500],
   soundEffectsVolume: 1,
+  uiZoom: 100,
   showNewBadgeOnVideos: false,
   showGameBackground: true,
   showAudioWaveformInTimeline: true,

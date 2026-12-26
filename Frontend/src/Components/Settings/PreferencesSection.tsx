@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { VolumeX, Volume2, SkipBack, SkipForward, Heart } from 'lucide-react';
 import { DiscordIcon } from '../icons/BrandIcons';
@@ -8,6 +8,7 @@ import DropdownSelect from '../DropdownSelect';
 import RangeSlider from '../RangeSlider';
 import { CloseButtonAction, Settings as SettingsType, StartupWindowMode } from '../../Models/types';
 import { useAppState } from '../../Context/AppStateContext';
+import { sendMessageToBackend } from '../../Utils/MessageUtils';
 
 // Offsets in px from the Discord icon, fanning upward
 const DISCORD_HEARTS = [
@@ -32,6 +33,47 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
   // Counts the times Discord Rich Presence was switched on here, to replay the icon shake and hearts
   const [discordBurst, setDiscordBurst] = useState(0);
   const soundVolume = draggingSoundVolume ?? settings.soundEffectsVolume;
+  // Native Ctrl+scroll zoom bypasses the settings form, so track the browser's live zoom.
+  // Primary path is local: devicePixelRatio moves with browser zoom, so a resize observer
+  // on the document updates the slider on the same frame the zoom changes. The backend poll
+  // is a slower backstop that also recalibrates the local estimate after display-scale changes.
+  const [liveZoom, setLiveZoom] = useState(settings.uiZoom ?? 100);
+  const [draggingZoom, setDraggingZoom] = useState<number | null>(null);
+  const uiZoom = draggingZoom ?? liveZoom;
+
+  useEffect(() => {
+    const clampZoom = (z: number) => Math.min(200, Math.max(50, Math.round(z)));
+
+    // Calibrate devicePixelRatio -> zoom% with the last known zoom level, then track
+    // local layout changes so native Ctrl+scroll updates land without waiting for a reply.
+    let baseDpr = (window.devicePixelRatio || 1) / ((settings.uiZoom ?? 100) / 100);
+    const readLocalZoom = () => clampZoom(((window.devicePixelRatio || 1) / baseDpr) * 100);
+
+    const observer = new ResizeObserver(() => setLiveZoom(readLocalZoom()));
+    observer.observe(document.documentElement);
+
+    const onMessage = (event: Event) => {
+      const data = (event as CustomEvent).detail;
+      const zoom = data?.method === 'UiZoom' ? data?.content?.zoom : undefined;
+      if (typeof zoom !== 'number') return;
+      const next = clampZoom(zoom);
+      // Recalibrate when the authoritative value disagrees with the local estimate
+      // (e.g. the monitor's display scale changed); otherwise the local estimate
+      // already reflects the newest zoom.
+      if (Math.abs(next - readLocalZoom()) > 2) {
+        baseDpr = (window.devicePixelRatio || 1) / (next / 100);
+      }
+      setLiveZoom(next);
+    };
+    window.addEventListener('websocket-message', onMessage);
+    sendMessageToBackend('GetUiZoom');
+    const poll = setInterval(() => sendMessageToBackend('GetUiZoom'), 500);
+    return () => {
+      window.removeEventListener('websocket-message', onMessage);
+      clearInterval(poll);
+      observer.disconnect();
+    };
+  }, []);
 
   const interfaceToggles: {
     key:
@@ -187,6 +229,38 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
             className="w-48"
           />
           <Volume2 className="w-4 h-4 opacity-70 shrink-0" />
+        </div>
+
+        <label className="label mt-4">
+          <span className="label-text text-base-content">UI Scale ({uiZoom}%)</span>
+        </label>
+        <div className="flex items-center gap-3">
+          <RangeSlider
+            name="uiZoom"
+            min="50"
+            max="200"
+            step="5"
+            value={uiZoom}
+            onChange={(e) => {
+              setDraggingZoom(parseInt(e.target.value, 10));
+            }}
+            onMouseDown={(e) => setDraggingZoom(parseInt(e.currentTarget.value, 10))}
+            onMouseUp={(e) => {
+              const zoom = parseInt(e.currentTarget.value, 10);
+              setDraggingZoom(null);
+              setLiveZoom(zoom);
+              updateSettings({ uiZoom: zoom });
+              sendMessageToBackend('SetUiZoom', { zoom });
+            }}
+            onTouchEnd={() => {
+              const zoom = draggingZoom ?? liveZoom;
+              setDraggingZoom(null);
+              setLiveZoom(zoom);
+              updateSettings({ uiZoom: zoom });
+              sendMessageToBackend('SetUiZoom', { zoom });
+            }}
+            className="w-48"
+          />
         </div>
 
         <label className="flex items-center gap-3 cursor-pointer p-3 mt-4 bg-base-200 rounded-lg border border-base-400">

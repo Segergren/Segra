@@ -507,6 +507,118 @@ namespace Segra.Backend.App
             }
         }
 
+        public const int MinUiZoom = 50;
+        public const int MaxUiZoom = 200;
+
+        // Native Ctrl+scroll zoom is the browser's own control and can leave the slider range
+        // (Chromium allows roughly 25-500%). A slow guard nudges out-of-range readings back to
+        // the 50-200 bounds; in-range ticks are a single UI-thread read and cost nothing.
+        private static System.Threading.Timer? _uiZoomGuardTimer;
+
+        private static void StartUiZoomGuard()
+        {
+            // Short period so an overshoot past the bounds snaps back quickly instead of
+            // lingering; in-range ticks are a single cheap UI-thread read. WebView2's
+            // ZoomFactorChanged event would be instant, but PhotinoX doesn't expose it.
+            _uiZoomGuardTimer ??= new System.Threading.Timer(
+                _ => GuardUiZoomRange(), null, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(100));
+        }
+
+        private static void StopUiZoomGuard()
+        {
+            _uiZoomGuardTimer?.Dispose();
+            _uiZoomGuardTimer = null;
+        }
+
+        private static void GuardUiZoomRange()
+        {
+            try
+            {
+                var window = Window;
+                if (window == null) return;
+
+                // Read and correct on the UI thread that owns the WebView2 controller (same
+                // reasoning as GetUiZoom): cross-apartment calls can fail and report stale values.
+                int current = Settings.Instance.UiZoom;
+                window.Invoke(() =>
+                {
+                    current = window.Zoom;
+                    if (current < MinUiZoom || current > MaxUiZoom)
+                        window.SetZoom(Math.Clamp(current, MinUiZoom, MaxUiZoom));
+                });
+                if (current < MinUiZoom || current > MaxUiZoom)
+                    Log.Information("Clamped native UI zoom {Zoom} to {Min}-{Max}%", current, MinUiZoom, MaxUiZoom);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "UI zoom guard failed");
+            }
+        }
+
+        // Applies a UI scale (in percent) to the native browser control and persists it.
+        public static void SetUiZoom(int zoom)
+        {
+            try
+            {
+                if (Window == null) return;
+
+                int clamped = Math.Clamp(zoom, MinUiZoom, MaxUiZoom);
+                Window.SetZoom(clamped);
+
+                if (Settings.Instance.UiZoom != clamped)
+                {
+                    Settings.Instance.UiZoom = clamped;
+                    SettingsService.SaveSettings(force: true, suppressLog: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Error setting UI zoom");
+            }
+        }
+
+        // Persists the browser's current zoom so native Ctrl+scroll zoom survives restarts.
+        private static void SaveUiZoom()
+        {
+            try
+            {
+                if (Window == null) return;
+
+                int zoom = Math.Clamp(Window.Zoom, MinUiZoom, MaxUiZoom);
+                if (Settings.Instance.UiZoom != zoom)
+                {
+                    Settings.Instance.UiZoom = zoom;
+                    SettingsService.SaveSettings(force: true, suppressLog: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Could not persist UI zoom");
+            }
+        }
+
+        // Returns the browser control's current UI scale (percent) so the settings UI can
+        // reflect zoom changes made natively with Ctrl+scroll.
+        public static int GetUiZoom()
+        {
+            try
+            {
+                if (Window == null) return Settings.Instance.UiZoom;
+
+                // Read on the UI thread that created the WebView2 controller. Called from a
+                // thread pool thread, a cross-apartment get_ZoomFactor can stall in the marshal
+                // queue or fail outright - on failure Photino falls back to its cached zoom, so
+                // polling from the wrong thread reports stale values under UI load.
+                int zoom = Settings.Instance.UiZoom;
+                Window.Invoke(() => zoom = Math.Clamp(Window.Zoom, MinUiZoom, MaxUiZoom));
+                return zoom;
+            }
+            catch
+            {
+                return Settings.Instance.UiZoom;
+            }
+        }
+
         public const string AwaitPidArg = "--await-pid";
         private const int RestartShutdownWaitMs = 10000;
         private static int _restarting;
@@ -641,6 +753,8 @@ namespace Segra.Backend.App
         private static void ReleaseWindow()
         {
             SaveWindowState();
+            SaveUiZoom();
+            StopUiZoomGuard();
             _isFullscreen = false;
             Window = null;
         }
@@ -890,6 +1004,12 @@ namespace Segra.Backend.App
                 .Load(appUrl!);
 
             Window.SetTitle("Segra");
+
+            // Restore the persisted UI scale so Ctrl+scroll zoom and the Appearance slider survive restarts.
+            Window.SetZoom(Settings.Instance.UiZoom);
+
+            // Keep native Ctrl+scroll inside the slider range (see GuardUiZoomRange).
+            StartUiZoomGuard();
 
             // Track the last normal (not maximized/minimized) bounds so SaveWindowState can persist
             // a sensible restore size even when the window is closed while maximized. The move/size
