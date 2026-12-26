@@ -518,9 +518,10 @@ namespace Segra.Backend.App
         private static void StartUiZoomGuard()
         {
             // Short period so an overshoot past the bounds snaps back quickly instead of
-            // lingering for a second; in-range ticks are a single cheap UI-thread read.
+            // lingering; in-range ticks are a single cheap UI-thread read. WebView2's
+            // ZoomFactorChanged event would be instant, but PhotinoX doesn't expose it.
             _uiZoomGuardTimer ??= new System.Threading.Timer(
-                _ => GuardUiZoomRange(), null, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(250));
+                _ => GuardUiZoomRange(), null, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(100));
         }
 
         private static void StopUiZoomGuard()
