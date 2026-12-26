@@ -853,11 +853,29 @@ namespace Segra.Backend.Games
         }
 #endif
 
+#if WINDOWS
+        // Cache of the foreground window already evaluated as "do not record", so the idle
+        // 10 s timer doesn't repeat the game catalog scan and exe path resolution for the
+        // same window. Cleared whenever a recording or pre-recording is active, and the key
+        // includes the AutoRecordGames setting so toggling it invalidates the entry.
+        private static IntPtr _cachedForegroundHwnd = IntPtr.Zero;
+        private static int _cachedForegroundPid;
+        private static bool _cachedAutoRecordGames;
+#endif
+
         private static void CheckForGames()
         {
             try
             {
                 // First, check if we're currently recording and if that process is still alive
+#if WINDOWS
+                if (AppState.Instance.Recording != null || AppState.Instance.PreRecording != null)
+                {
+                    _cachedForegroundHwnd = IntPtr.Zero;
+                    _cachedForegroundPid = 0;
+                }
+#endif
+
                 if (AppState.Instance.Recording != null)
                 {
                     int? recordingPid = AppState.Instance.Recording.Pid;
@@ -888,6 +906,15 @@ namespace Segra.Backend.Games
                     return;
                 }
 
+                bool autoRecordGames = Settings.Instance.AutoRecordGames;
+                if (foregroundWindow == _cachedForegroundHwnd
+                    && foregroundPid == (uint)_cachedForegroundPid
+                    && autoRecordGames == _cachedAutoRecordGames)
+                {
+                    // Same window as last tick, already evaluated as "do not record"
+                    return;
+                }
+
                 string foregroundExePath = ResolveProcessPath((int)foregroundPid);
 
                 if (string.IsNullOrEmpty(foregroundExePath))
@@ -908,6 +935,16 @@ namespace Segra.Backend.Games
 
                     Log.Information($"[ProcessCheck] Foreground window is a game: {processName}, Path: {foregroundExePath}");
                     StartGameRecording((int)foregroundPid, foregroundExePath);
+                    return;
+                }
+
+                // Cache only "do not record" outcomes while no pre-recording is pending, so
+                // that a failed start or an aborted pre-recording is retried on the next tick.
+                if (AppState.Instance.PreRecording == null)
+                {
+                    _cachedForegroundHwnd = foregroundWindow;
+                    _cachedForegroundPid = (int)foregroundPid;
+                    _cachedAutoRecordGames = autoRecordGames;
                 }
 #endif
             }
