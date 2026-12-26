@@ -49,7 +49,7 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
     };
     window.addEventListener('websocket-message', onMessage);
     sendMessageToBackend('GetUiZoom');
-    const poll = setInterval(() => sendMessageToBackend('GetUiZoom'), 500);
+    const poll = setInterval(() => sendMessageToBackend('GetUiZoom'), 100);
     return () => {
       window.removeEventListener('websocket-message', onMessage);
       clearInterval(poll);
