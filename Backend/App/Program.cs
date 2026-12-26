@@ -510,6 +510,50 @@ namespace Segra.Backend.App
         public const int MinUiZoom = 50;
         public const int MaxUiZoom = 200;
 
+        // Native Ctrl+scroll zoom is the browser's own control and can leave the slider range
+        // (Chromium allows roughly 25-500%). A slow guard nudges out-of-range readings back to
+        // the 50-200 bounds; in-range ticks are a single UI-thread read and cost nothing.
+        private static System.Threading.Timer? _uiZoomGuardTimer;
+
+        private static void StartUiZoomGuard()
+        {
+            // Short period so an overshoot past the bounds snaps back quickly instead of
+            // lingering for a second; in-range ticks are a single cheap UI-thread read.
+            _uiZoomGuardTimer ??= new System.Threading.Timer(
+                _ => GuardUiZoomRange(), null, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(250));
+        }
+
+        private static void StopUiZoomGuard()
+        {
+            _uiZoomGuardTimer?.Dispose();
+            _uiZoomGuardTimer = null;
+        }
+
+        private static void GuardUiZoomRange()
+        {
+            try
+            {
+                var window = Window;
+                if (window == null) return;
+
+                // Read and correct on the UI thread that owns the WebView2 controller (same
+                // reasoning as GetUiZoom): cross-apartment calls can fail and report stale values.
+                int current = Settings.Instance.UiZoom;
+                window.Invoke(() =>
+                {
+                    current = window.Zoom;
+                    if (current < MinUiZoom || current > MaxUiZoom)
+                        window.SetZoom(Math.Clamp(current, MinUiZoom, MaxUiZoom));
+                });
+                if (current < MinUiZoom || current > MaxUiZoom)
+                    Log.Information("Clamped native UI zoom {Zoom} to {Min}-{Max}%", current, MinUiZoom, MaxUiZoom);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "UI zoom guard failed");
+            }
+        }
+
         // Applies a UI scale (in percent) to the native browser control and persists it.
         public static void SetUiZoom(int zoom)
         {
@@ -709,6 +753,7 @@ namespace Segra.Backend.App
         {
             SaveWindowState();
             SaveUiZoom();
+            StopUiZoomGuard();
             _isFullscreen = false;
             Window = null;
         }
@@ -961,6 +1006,9 @@ namespace Segra.Backend.App
 
             // Restore the persisted UI scale so Ctrl+scroll zoom and the Appearance slider survive restarts.
             Window.SetZoom(Settings.Instance.UiZoom);
+
+            // Keep native Ctrl+scroll inside the slider range (see GuardUiZoomRange).
+            StartUiZoomGuard();
 
             // Track the last normal (not maximized/minimized) bounds so SaveWindowState can persist
             // a sensible restore size even when the window is closed while maximized. The move/size
