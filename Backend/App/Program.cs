@@ -559,7 +559,14 @@ namespace Segra.Backend.App
             try
             {
                 if (Window == null) return Settings.Instance.UiZoom;
-                return Math.Clamp(Window.Zoom, MinUiZoom, MaxUiZoom);
+
+                // Read on the UI thread that created the WebView2 controller. Called from a
+                // thread pool thread, a cross-apartment get_ZoomFactor can stall in the marshal
+                // queue or fail outright - on failure Photino falls back to its cached zoom, so
+                // polling from the wrong thread reports stale values under UI load.
+                int zoom = Settings.Instance.UiZoom;
+                Window.Invoke(() => zoom = Math.Clamp(Window.Zoom, MinUiZoom, MaxUiZoom));
+                return zoom;
             }
             catch
             {

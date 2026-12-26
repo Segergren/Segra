@@ -33,26 +33,45 @@ export default function PreferencesSection({ settings, updateSettings }: Prefere
   // Counts the times Discord Rich Presence was switched on here, to replay the icon shake and hearts
   const [discordBurst, setDiscordBurst] = useState(0);
   const soundVolume = draggingSoundVolume ?? settings.soundEffectsVolume;
-  // Native Ctrl+scroll zoom bypasses the settings form, so track the browser's live zoom
-  // and poll the backend while this section is open to keep the slider in sync.
+  // Native Ctrl+scroll zoom bypasses the settings form, so track the browser's live zoom.
+  // Primary path is local: devicePixelRatio moves with browser zoom, so a resize observer
+  // on the document updates the slider on the same frame the zoom changes. The backend poll
+  // is a slower backstop that also recalibrates the local estimate after display-scale changes.
   const [liveZoom, setLiveZoom] = useState(settings.uiZoom ?? 100);
   const [draggingZoom, setDraggingZoom] = useState<number | null>(null);
   const uiZoom = draggingZoom ?? liveZoom;
 
   useEffect(() => {
+    const clampZoom = (z: number) => Math.min(200, Math.max(50, Math.round(z)));
+
+    // Calibrate devicePixelRatio -> zoom% with the last known zoom level, then track
+    // local layout changes so native Ctrl+scroll updates land without waiting for a reply.
+    let baseDpr = (window.devicePixelRatio || 1) / ((settings.uiZoom ?? 100) / 100);
+    const readLocalZoom = () => clampZoom(((window.devicePixelRatio || 1) / baseDpr) * 100);
+
+    const observer = new ResizeObserver(() => setLiveZoom(readLocalZoom()));
+    observer.observe(document.documentElement);
+
     const onMessage = (event: Event) => {
       const data = (event as CustomEvent).detail;
       const zoom = data?.method === 'UiZoom' ? data?.content?.zoom : undefined;
-      if (typeof zoom === 'number') {
-        setLiveZoom(Math.min(200, Math.max(50, Math.round(zoom))));
+      if (typeof zoom !== 'number') return;
+      const next = clampZoom(zoom);
+      // Recalibrate when the authoritative value disagrees with the local estimate
+      // (e.g. the monitor's display scale changed); otherwise the local estimate
+      // already reflects the newest zoom.
+      if (Math.abs(next - readLocalZoom()) > 2) {
+        baseDpr = (window.devicePixelRatio || 1) / (next / 100);
       }
+      setLiveZoom(next);
     };
     window.addEventListener('websocket-message', onMessage);
     sendMessageToBackend('GetUiZoom');
-    const poll = setInterval(() => sendMessageToBackend('GetUiZoom'), 100);
+    const poll = setInterval(() => sendMessageToBackend('GetUiZoom'), 500);
     return () => {
       window.removeEventListener('websocket-message', onMessage);
       clearInterval(poll);
+      observer.disconnect();
     };
   }, []);
 
