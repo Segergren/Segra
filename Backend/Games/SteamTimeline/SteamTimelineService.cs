@@ -10,8 +10,9 @@ namespace Segra.Backend.Games.SteamTimeline
     /// Watches the Steam timeline of the Steam games Segra records without an integration that reads the game itself.
     /// Steam only hands the timeline over a few seconds after the game closes. For the games in
     /// <see cref="SteamTimelineGames"/> its markers then correct the bookmarks the OCR integration found, see
-    /// <see cref="SteamTimelineReconciler"/>. Saving a recording that stopped because the game closed waits for them.
-    /// Other games only have their markers logged.
+    /// <see cref="SteamTimelineReconciler"/>. An integration that is an <see cref="ISteamTimelineSource"/> instead gets
+    /// all its bookmarks and matches from the timeline. Saving a recording that stopped because the game closed waits
+    /// for them. Other games only have their markers logged.
     /// </summary>
     internal static class SteamTimelineService
     {
@@ -21,7 +22,7 @@ namespace Segra.Backend.Games.SteamTimeline
         // Running games by process id
         private static readonly Dictionary<int, GameRun> _runs = [];
 
-        public static void Start(string? exePath)
+        public static void Start(string? exePath, ISteamTimelineSource? source = null)
         {
             var recording = AppState.Instance.Recording;
             var app = string.IsNullOrEmpty(exePath) ? null : SteamUtils.GetAppInfoFromExePath(exePath);
@@ -38,7 +39,7 @@ namespace Segra.Backend.Games.SteamTimeline
                     _runs[pid] = run;
                     _ = Task.Run(run.Watch);
                 }
-                run.Add(recording);
+                run.Add(recording, source);
             }
 
             Log.Information($"[Steam timeline] Watching the timeline of {name} (app {appId}), it is read when the game closes");
@@ -59,9 +60,11 @@ namespace Segra.Backend.Games.SteamTimeline
 
         private sealed class GameRun(int pid, int appId, string name, SteamTimelineGame? game)
         {
-            private sealed class Target(Recording recording)
+            private sealed class Target(Recording recording, ISteamTimelineSource? source)
             {
                 public Recording Recording { get; } = recording;
+
+                public ISteamTimelineSource? Source { get; } = source;
 
                 // Its bookmarks are being saved, changes after this go to the saved session. Guarded by the target.
                 public bool Saved { get; set; }
@@ -78,12 +81,18 @@ namespace Segra.Backend.Games.SteamTimeline
             // Timelines from before the game started belong to an earlier run that Steam still has recordings of
             private DateTime? _since = StartTime(pid);
 
-            private bool Enabled => game != null && game.IsEnabled(Settings.Instance.GameIntegrations);
+            // An integration is only there when it is turned on
+            private bool Enabled => _hasSource || RulesEnabled;
 
-            public void Add(Recording recording)
+            private bool RulesEnabled => game != null && game.IsEnabled(Settings.Instance.GameIntegrations);
+
+            private volatile bool _hasSource;
+
+            public void Add(Recording recording, ISteamTimelineSource? source)
             {
+                _hasSource |= source != null;
                 if (!Has(recording))
-                    _targets.Add(new Target(recording));
+                    _targets.Add(new Target(recording, source));
             }
 
             public bool Has(Recording recording) => _targets.Any(t => ReferenceEquals(t.Recording, recording));
@@ -141,7 +150,7 @@ namespace Segra.Backend.Games.SteamTimeline
                     _imported.TrySetResult();
 
                     foreach (var target in saved)
-                        await ImportIntoSession(timelines, target.Recording);
+                        await ImportIntoSession(timelines, target);
                 }
                 catch (Exception ex)
                 {
@@ -235,23 +244,26 @@ namespace Segra.Backend.Games.SteamTimeline
                         return false;
 
                     var recording = target.Recording;
-                    var changes = Reconcile(timelines, recording, recording.GetBookmarks());
+                    var changes = Changes(timelines, target, recording.GetBookmarks());
                     recording.UpdateBookmarks(changes.RemoveAndMove);
                     foreach (var bookmark in changes.Added)
                         recording.AddBookmark(bookmark);
+                    foreach (var match in Matches(timelines, target))
+                        recording.AddMatch(match);
 
                     LogChanges(changes, Path.GetFileName(recording.FilePath) ?? "the replay buffer");
                     return true;
                 }
             }
 
-            private async Task ImportIntoSession(List<SteamTimeline> timelines, Recording recording)
+            private async Task ImportIntoSession(List<SteamTimeline> timelines, Target target)
             {
+                var recording = target.Recording;
                 var session = await FindSession(recording);
                 if (session == null)
                 {
                     // Saved in parts or not kept, the replays saved from it still get what the screen missed
-                    var added = Reconcile(timelines, recording, recording.GetBookmarks()).Added;
+                    var added = Changes(timelines, target, recording.GetBookmarks()).Added;
                     foreach (var bookmark in added)
                         recording.AddBookmark(bookmark);
                     Log.Information($"[Steam timeline] {Path.GetFileName(recording.FilePath) ?? "The replay buffer"} has no whole session, only replays saved from it got {added.Count} bookmarks");
@@ -259,7 +271,7 @@ namespace Segra.Backend.Games.SteamTimeline
                 }
 
                 var before = session.Bookmarks.ToList();
-                var changes = Reconcile(timelines, recording, before);
+                var changes = Changes(timelines, target, before);
                 if (!changes.IsEmpty)
                 {
                     await ContentService.UpdateBookmarks(session.Id, bookmarks =>
@@ -271,12 +283,34 @@ namespace Segra.Backend.Games.SteamTimeline
 
                 foreach (var bookmark in changes.Added)
                     recording.AddBookmark(bookmark);
+                await ContentService.AddMatches(session.Id, Matches(timelines, target));
                 LogChanges(changes, Path.GetFileName(session.FilePath));
 
                 // The session was saved without anything to make a highlight from
                 if (Settings.Instance.EnableAi && Settings.Instance.AutoGenerateHighlights &&
                     !before.Any(b => b.Type.IncludeInHighlight()) && changes.Added.Any(b => b.Type.IncludeInHighlight()))
                     _ = AiService.CreateHighlight(session.Id);
+            }
+
+            // A source has every bookmark of its game in the timeline, there is nothing on screen to correct
+            private BookmarkChanges Changes(List<SteamTimeline> timelines, Target target, IReadOnlyList<Bookmark> bookmarks)
+            {
+                if (target.Source is ISteamTimelineSource source)
+                {
+                    var changes = new BookmarkChanges();
+                    changes.Added.AddRange(source.Bookmarks(timelines, target.Recording.StartTime, target.Recording.EndTime ?? DateTime.Now));
+                    return changes;
+                }
+
+                return RulesEnabled ? Reconcile(timelines, target.Recording, bookmarks) : new BookmarkChanges();
+            }
+
+            private List<GameMatch> Matches(List<SteamTimeline> timelines, Target target)
+            {
+                var matches = target.Source?.Matches(timelines, target.Recording.StartTime, target.Recording.EndTime ?? DateTime.Now).ToList() ?? [];
+                if (matches.Count > 0)
+                    Log.Information($"[Steam timeline] Matches of {name}: {string.Join(", ", matches.Select(m => $"{m.StartTime:hh\\:mm\\:ss} {m.Result?.ToString() ?? "no result"}"))}");
+                return matches;
             }
 
             private BookmarkChanges Reconcile(List<SteamTimeline> timelines, Recording recording, IReadOnlyList<Bookmark> bookmarks)

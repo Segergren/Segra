@@ -11,6 +11,20 @@ namespace Segra.Backend.Core.Models
         [JsonConverter(typeof(JsonStringEnumConverter))]
         public BookmarkSubtype? Subtype { get; set; }
         public TimeSpan Time { get; set; }
+        // How the marker looks when its integration says so, see TimelineMarker
+        public string? Icon { get; set; }
+        public string? Label { get; set; }
+        public string? Color { get; set; }
+
+        // For another file, where the bookmark is at another time. Everything else comes along.
+        public Bookmark CopyAt(TimeSpan time, bool keepId = false)
+        {
+            var copy = (Bookmark)MemberwiseClone();
+            copy.Time = time;
+            if (!keepId)
+                copy.Id = random.Next(1, int.MaxValue);
+            return copy;
+        }
     }
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -20,7 +34,8 @@ namespace Segra.Backend.Core.Models
         [IncludeInHighlight] Kill,
         [IncludeInHighlight] Goal,
         Assist,
-        Death
+        Death,
+        Objective
     }
 
     /// <summary>

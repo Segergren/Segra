@@ -175,7 +175,7 @@ namespace Segra.Backend.Media
                 .ToList();
             List<Bookmark> bookmarks = allBookmarks
                 .Where(b => b.Time >= offset && b.Time < fileEnd)
-                .Select(b => new Bookmark { Type = b.Type, Subtype = b.Subtype, Time = b.Time - offset })
+                .Select(b => b.CopyAt(b.Time - offset))
                 .ToList();
             bool hasManualBookmark = bookmarks.Any(b => b.Type == BookmarkType.Manual);
 
@@ -332,7 +332,7 @@ namespace Segra.Backend.Media
             {
                 var partBookmarks = bookmarks
                     .Where(b => part.Contains(b.Time))
-                    .Select(b => new Bookmark { Type = b.Type, Subtype = b.Subtype, Time = Max(TimeSpan.Zero, b.Time - part.Origin) })
+                    .Select(b => b.CopyAt(Max(TimeSpan.Zero, b.Time - part.Origin)))
                     .ToList();
                 GameMatch partMatch = part.Match.Shifted(-part.Origin);
 
@@ -380,7 +380,7 @@ namespace Segra.Backend.Media
             part.Origin = trim.Start;
             var partBookmarks = bookmarks
                 .Where(b => part.Contains(b.Time))
-                .Select(b => new Bookmark { Type = b.Type, Subtype = b.Subtype, Time = Max(TimeSpan.Zero, b.Time - part.Origin) })
+                .Select(b => b.CopyAt(Max(TimeSpan.Zero, b.Time - part.Origin)))
                 .ToList();
             var saved = await SaveWholeAsync(session, filePath, fileStart, fileStart + part.End, partBookmarks, [part.Match.Shifted(-part.Origin)], igdbId);
             if (saved == null)

@@ -118,6 +118,7 @@ export enum BookmarkType {
   Goal = 'Goal',
   Assist = 'Assist',
   Death = 'Death',
+  Objective = 'Objective',
 }
 
 export const includeInHighlight = (type: BookmarkType): boolean =>
@@ -145,6 +146,10 @@ export interface Bookmark {
   type: BookmarkType;
   subtype?: BookmarkSubtype;
   time: string;
+  // Set by the integration that made the bookmark, the type's defaults when missing
+  icon?: string;
+  label?: string;
+  color?: string;
 }
 
 export interface Recording {

@@ -37,6 +37,7 @@ import {
 import { Volume1, Volume2, VolumeX, Maximize, Minimize, Copy, Check } from 'lucide';
 import { MorphIcon } from 'morphicons/react';
 import SegmentCard from '../Components/SegmentCard';
+import { MarkerIcon, MarkerStem } from '../Components/TimelineMarker';
 import { useHoverIntent } from '../Hooks/useHoverIntent';
 import AudioTrackMixer, { AUDIO_TRACK_MENU_CLASS } from '../Components/AudioTrackMixer';
 import { hasCustomAudioMix, toggleTrackInMix } from '../Utils/AudioMixUtils';
@@ -2008,6 +2009,7 @@ export default function VideoComponent({ video }: { video: Content }) {
       BookmarkType.Goal,
       BookmarkType.Assist,
       BookmarkType.Death,
+      BookmarkType.Objective,
       BookmarkType.Manual,
     ];
     return order.filter((type) => video.bookmarks.some((b) => b.type === type));
@@ -2325,18 +2327,15 @@ export default function VideoComponent({ video }: { video: Content }) {
                         <button
                           type="button"
                           onClick={() => seekToBookmark(bookmark)}
-                          className="flex items-center justify-center w-[22px] h-[22px] rounded-full bg-[#EFAF2B] text-[#25272e] cursor-pointer pointer-events-auto"
-                          aria-label={`${bookmark.type} at ${bookmark.time}`}
+                          className="flex rounded-full cursor-pointer pointer-events-auto"
+                          aria-label={`${bookmark.label ?? bookmark.type} at ${bookmark.time}`}
                         >
-                          {React.createElement(
-                            getIconMapping(video.igdbId)[bookmark.type] || Skull,
-                            {
-                              size: 16,
-                              strokeWidth: 2.5,
-                            },
-                          )}
+                          <MarkerIcon
+                            bookmark={bookmark}
+                            fallback={getIconMapping(video.igdbId)[bookmark.type] || Skull}
+                          />
                         </button>
-                        <div className="w-[2px] h-[9px] bg-[#EFAF2B]" />
+                        <MarkerStem bookmark={bookmark} height={9} />
                       </motion.div>
                     ))}
                   </AnimatePresence>
@@ -2567,7 +2566,7 @@ export default function VideoComponent({ video }: { video: Content }) {
                         exit={{ opacity: 0, scale: 0.5 }}
                         transition={{ duration: 0.1 }}
                         className="tooltip absolute bottom-0 transform -translate-x-1/2 cursor-pointer z-10 flex flex-col items-center text-[#25272e]"
-                        data-tip={`${bookmark.subtype ? `${bookmark.type} (${bookmark.subtype})` : bookmark.type} at ${formatTime(timeInSeconds)}`}
+                        data-tip={`${bookmark.label ?? (bookmark.subtype ? `${bookmark.type} (${bookmark.subtype})` : bookmark.type)} at ${formatTime(timeInSeconds)}`}
                         style={{ left: `${leftPos}px` }}
                         onClick={() => seekToBookmark(bookmark)}
                         onContextMenu={(e) => {
@@ -2575,10 +2574,8 @@ export default function VideoComponent({ video }: { video: Content }) {
                           handleDeleteBookmark(bookmark.id);
                         }}
                       >
-                        <div className="bg-[#EFAF2B] w-[22px] h-[22px] rounded-full flex items-center justify-center mb-0">
-                          <Icon size={16} strokeWidth={2.5} />
-                        </div>
-                        <div className="w-[2px] h-[12px] bg-[#EFAF2B]" />
+                        <MarkerIcon bookmark={bookmark} fallback={Icon} />
+                        <MarkerStem bookmark={bookmark} height={12} />
                       </motion.div>
                     );
                   })}

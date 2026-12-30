@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Net;
 using System.Web;
 using Segra.Backend.Auth;
+using Segra.Backend.Games;
 using Segra.Backend.Media;
 using Segra.Backend.Shared;
 using Segra.Backend.Core.Models;
@@ -74,6 +75,10 @@ namespace Segra.Backend.Api
                 else if (rawUrl.StartsWith("/api/content"))
                 {
                     await HandleContentRequest(context);
+                }
+                else if (path == "/api/marker")
+                {
+                    await HandleMarkerRequest(context);
                 }
                 else if (DiscordLoginService.IsCallbackPath(path))
                 {
@@ -233,6 +238,27 @@ namespace Segra.Backend.Api
             response.AddHeader("Cache-Control", "no-cache, no-store, must-revalidate");
             response.ContentLength64 = jpegBytes.Length;
             await response.OutputStream.WriteAsync(jpegBytes, 0, jpegBytes.Length);
+        }
+
+        private static async Task HandleMarkerRequest(HttpListenerContext context)
+        {
+            var query = HttpUtility.ParseQueryString(context.Request?.Url?.Query ?? "");
+            var response = context.Response;
+
+            AddCorsHeader(context);
+
+            if (MarkerIcons.Get(query["icon"] ?? "") is not { } marker)
+            {
+                response.StatusCode = (int)HttpStatusCode.NotFound;
+                return;
+            }
+
+            response.ContentType = marker.ContentType;
+            response.AddHeader("Cache-Control", "public, max-age=86400");
+            // Some icons are other developers' files, an SVG opened on its own must not run anything
+            response.AddHeader("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+            response.ContentLength64 = marker.Image.Length;
+            await response.OutputStream.WriteAsync(marker.Image);
         }
 
         private static async Task HandleContentRequest(HttpListenerContext context)

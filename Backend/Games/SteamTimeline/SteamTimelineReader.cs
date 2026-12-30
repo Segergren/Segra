@@ -12,7 +12,11 @@ namespace Segra.Backend.Games.SteamTimeline
 
     /// <param name="Start">Local time the timeline started at.</param>
     /// <param name="End">Local time Steam closed the timeline at.</param>
-    internal record SteamTimeline(DateTime Start, DateTime End, IReadOnlyList<SteamTimelineEvent> Events);
+    internal record SteamTimeline(DateTime Start, DateTime End, IReadOnlyList<SteamTimelineEvent> Events)
+    {
+        /// <summary>Times since the start at which the game reported a loading screen.</summary>
+        public IReadOnlyList<TimeSpan> LoadingScreens { get; init; } = [];
+    }
 
     /// <summary>A timeline Steam is collecting markers for.</summary>
     /// <param name="Started">Local time the timeline started at, in whole seconds.</param>
@@ -36,6 +40,9 @@ namespace Segra.Backend.Games.SteamTimeline
     internal static class SteamTimelineReader
     {
         private const string KeptSuffix = ".segra";
+
+        // The "mode" of a "gamemode" entry, set through SetTimelineGameMode
+        private const int LoadingScreenMode = 4;
 
         // Steam's files that are linked to one of ours right now
         private static readonly HashSet<string> _kept = new(StringComparer.OrdinalIgnoreCase);
@@ -160,11 +167,18 @@ namespace Segra.Backend.Games.SteamTimeline
             }
 
             var events = new List<SteamTimelineEvent>();
+            var loadingScreens = new List<TimeSpan>();
             if (root.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array)
             {
                 foreach (var entry in entries.EnumerateArray())
                 {
-                    if (ReadString(entry, "type") != "event" || ReadNumber(entry, "time") is not long time)
+                    if (ReadNumber(entry, "time") is not long time)
+                        continue;
+
+                    var type = ReadString(entry, "type");
+                    if (type == "gamemode" && ReadNumber(entry, "mode") == LoadingScreenMode)
+                        loadingScreens.Add(TimeSpan.FromMilliseconds(time));
+                    if (type != "event")
                         continue;
 
                     events.Add(new SteamTimelineEvent(
@@ -177,7 +191,7 @@ namespace Segra.Backend.Games.SteamTimeline
                 }
             }
 
-            return new SteamTimeline(start, start + TimeSpan.FromMilliseconds(end), events);
+            return new SteamTimeline(start, start + TimeSpan.FromMilliseconds(end), events) { LoadingScreens = loadingScreens };
         }
 
         private static void Release(string file)

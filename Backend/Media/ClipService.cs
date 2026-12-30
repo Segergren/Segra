@@ -469,7 +469,7 @@ namespace Segra.Backend.Media
                 TimeSpan offset = TimeSpan.Zero;
                 foreach (var session in sessions)
                 {
-                    bookmarks.AddRange(session.Bookmarks.Select(b => new Bookmark { Type = b.Type, Subtype = b.Subtype, Time = b.Time + offset }));
+                    bookmarks.AddRange(session.Bookmarks.Select(b => b.CopyAt(b.Time + offset)));
                     matches.AddRange((session.Matches ?? []).Select(m => m.Shifted(offset)));
                     offset += session.Duration;
                 }

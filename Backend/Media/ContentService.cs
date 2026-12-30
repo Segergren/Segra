@@ -899,6 +899,39 @@ namespace Segra.Backend.Media
             }
         }
 
+        /// <summary>
+        /// Adds the matches a content item doesn't have yet (told apart by start time) to its metadata and video file.
+        /// Never throws, like <see cref="AddBookmarks"/>.
+        /// </summary>
+        public static async Task AddMatches(string contentId, List<GameMatch> matches)
+        {
+            if (matches.Count == 0)
+                return;
+
+            try
+            {
+                var contentItem = AppState.Instance.Content.FirstOrDefault(c => c.Id == contentId);
+                if (contentItem == null || matches.All(m => contentItem.Matches?.Any(e => e.StartTime == m.StartTime) == true))
+                    return;
+
+                var content = await UpdateMetadataFile(FolderNames.GetMetadataFilePath(contentItem.Type, contentId), c =>
+                    c.Matches = (c.Matches ?? [])
+                        .Concat(matches.Where(m => c.Matches?.Any(e => e.StartTime == m.StartTime) != true))
+                        .OrderBy(m => m.StartTime)
+                        .ToList());
+                if (content == null)
+                    return;
+
+                contentItem.Matches = content.Matches;
+                AppState.Instance.NotifyContentUpdated();
+                EmbeddedMetadataService.Schedule(contentId);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Error adding matches to {contentId}: {ex.Message}");
+            }
+        }
+
         public static async Task HandleAddBookmark(JsonElement message)
         {
             try

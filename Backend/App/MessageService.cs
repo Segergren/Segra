@@ -991,7 +991,7 @@ namespace Segra.Backend.App
                     Game = recording!.Game,
                     Bookmarks = recording.GetBookmarks()
                         .Where(b => b.Time >= fileStart)
-                        .Select(b => new Bookmark { Type = b.Type, Subtype = b.Subtype, Time = b.Time - fileStart })
+                        .Select(b => b.CopyAt(b.Time - fileStart))
                         .ToList(),
                     Matches = recording.GetMatches().Where(m => m.EndTime > fileStart).Select(m => { var shifted = m.Shifted(-fileStart); shifted.StartTime = shifted.StartTime < TimeSpan.Zero ? TimeSpan.Zero : shifted.StartTime; return shifted; }).ToList() is { Count: > 0 } matches ? matches : null,
                     FileName = Path.GetFileNameWithoutExtension(source),

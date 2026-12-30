@@ -114,7 +114,7 @@ namespace Segra.Backend.Games
 
                 // An integration that reads the game itself knows more than its timeline markers
                 if (_gameIntegration is null or OcrIntegration)
-                    SteamTimelineService.Start(exePath);
+                    SteamTimelineService.Start(exePath, _gameIntegration as ISteamTimelineSource);
 #endif
 
                 if (_gameIntegration == null)

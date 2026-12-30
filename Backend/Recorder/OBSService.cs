@@ -365,7 +365,7 @@ namespace Segra.Backend.Recorder
                 DateTime startedAt = endedAt - duration;
 
                 List<Bookmark> InReplay(IEnumerable<Bookmark> bookmarks) => bookmarks
-                    .Select(b => new Bookmark { Id = b.Id, Type = b.Type, Subtype = b.Subtype, Time = recording.StartTime + b.Time - startedAt })
+                    .Select(b => b.CopyAt(recording.StartTime + b.Time - startedAt, keepId: true))
                     .Where(b => b.Time >= TimeSpan.Zero && b.Time <= duration)
                     .ToList();
 
